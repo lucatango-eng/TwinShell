@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>TwinShell - Accesso</title>
+</head>
+<body>
+    <h2>Accesso Piattaforma TwinShell</h2>
+    
+    <!-- 
+        Form in puro HTML, zero JavaScript. 
+        Quando si preme il submit, i dati degli input (email e password) vengono pacchettizzati 
+        nativamente dal browser e inviati in POST alla rotta /login del backend Python.
+    -->
+    <form method="POST" action="/login">
+        
+        <!-- Campo per l'email aziendale (il tag 'name' è quello che Python leggerà con request.form.get) -->
+        <label for="email">Email aziendale:</label>
+        <input type="email" id="email" name="email" required><br><br>
+        
+        <!-- Campo per la password -->
+        <label for="password">Password:</label>
+        <input type="password" id="password" name="password" required><br><br>
+        
+        <!-- Bottone di invio nativo del browser -->
+        <button type="submit">Avvia scansione (Accedi)</button>
+        
+    </form>
+</body>
+</html>
