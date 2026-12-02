@@ -61,18 +61,73 @@ def login():
             # Se Firebase restituisce un errore (es. 400), la password o l'email sono errate
             return "Errore di accesso: credenziali non valide.", 401
 
-@app.route('/dashboard')
+@app.route('/dashboard', methods=['GET', 'POST'])
 def dashboard():
-    # Rotta protetta di test: verifichiamo se il browser ci ha inviato il cookie con il token
+    # --- 1. CONTROLLO ACCESSO (RF-01) ---
+    # Leggiamo il cookie HttpOnly. Se manca, l'utente non ha effettuato il login e viene rimandato indietro.
     token = request.cookies.get('twinshell_session')
-    
-    if token:
-        # In una fase successiva, useremo il Firebase Admin SDK per validare matematicamente 
-        # questo token prima di avviare la sandbox Docker.
-        return "Benvenuto nella dashboard di TwinShell! (Accesso federato verificato)"
-    
-    # Se non c'è il cookie di sessione, rimandiamo l'utente non autorizzato al login
-    return redirect('/login')
+    if not token:
+        return redirect('/login')
+        
+    # --- 2. VISUALIZZAZIONE PAGINA (Richiesta GET) ---
+    if request.method == 'GET':
+        return render_template('dashboard.html')
+        
+    # --- 3. ELABORAZIONE UPLOAD (Richiesta POST) ---
+    if request.method == 'POST':
+        # Estraiamo gli oggetti file dalla richiesta.
+        # Nota tecnica: anche se un campo file viene lasciato vuoto dall'utente, Flask crea comunque 
+        # un oggetto FileStorage, ma il suo attributo '.filename' sarà una stringa vuota "".
+        target_file = request.files.get('malware_file')
+        sql_dump = request.files.get('sql_dump')
+        
+        # Verifichiamo con valori booleani (True/False) quali file sono stati effettivamente caricati
+        has_file = bool(target_file and target_file.filename.strip())
+        has_dump = bool(sql_dump and sql_dump.filename.strip())
+        
+        # VALIDAZIONE RF-04 (Input vuoto):
+        # Se l'utente preme "Avvia scansione" senza aver selezionato nemmeno un file, blocchiamo tutto.
+        if not has_file and not has_dump:
+            return "Errore (RF-04): Devi selezionare almeno un file o un dump SQL prima di avviare la scansione.", 400
+            
+        # VALIDAZIONE RF-04 & RNF-01 (Controllo peso File <= 25 MB, eseguito SOLO se il file è presente):
+        if has_file:
+            target_file.seek(0, os.SEEK_END)  # Sposta il cursore alla fine del flusso binario per misurarlo
+            file_size = target_file.tell()     # Legge la dimensione esatta in byte
+            target_file.seek(0)                # Riporta il cursore all'inizio (0) per non salvare un file vuoto
+            
+            if file_size > 25 * 1024 * 1024:
+                return "Errore (RF-04): Il file caricato supera il limite massimo di 25 MB (RNF-01).", 400
+                
+        # VALIDAZIONE RF-04 & RNF-02 (Controllo peso Dump SQL <= 100 MB, eseguito SOLO se il dump è presente):
+        if has_dump:
+            sql_dump.seek(0, os.SEEK_END)
+            dump_size = sql_dump.tell()
+            sql_dump.seek(0)
+            
+            if dump_size > 100 * 1024 * 1024:
+                return "Errore (RF-04): Il dump SQL supera il limite massimo di 100 MB (RNF-02).", 400
+        
+        # --- 4. SALVATAGGIO TEMPORANEO SUL SERVER ---
+        # Teniamo traccia di cosa abbiamo salvato per dare un riscontro preciso all'utente
+        elementi_salvati = []
+        
+        if has_file:
+            # os.makedirs garantisce che la cartella esista prima di scriverci dentro
+            sample_dir = os.path.join(BASE_DIR, 'sandbox', 'samples')
+            os.makedirs(sample_dir, exist_ok=True)
+            target_file.save(os.path.join(sample_dir, target_file.filename))
+            elementi_salvati.append(f"File: {target_file.filename}")
+            
+        if has_dump:
+            dump_dir = os.path.join(BASE_DIR, 'tests', 'data')
+            os.makedirs(dump_dir, exist_ok=True)
+            sql_dump.save(os.path.join(dump_dir, sql_dump.filename))
+            elementi_salvati.append(f"Dump SQL: {sql_dump.filename}")
+            
+        # Uniamo i nomi dei file salvati in una stringa leggibile
+        riepilogo = " e ".join(elementi_salvati)
+        return f"Scansione avviata! Elementi acquisiti con successo -> {riepilogo}"
 
 # --- AVVIO DEL SERVER ---
 if __name__ == '__main__':

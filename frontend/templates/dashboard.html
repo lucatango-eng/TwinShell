@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>TwinShell - Dashboard</title>
+</head>
+<body>
+    <h2>Dashboard Piattaforma TwinShell</h2>
+    <p>Autenticazione verificata. Carica un file, un dump SQL oppure entrambi.</p>
+
+    <!-- 
+      enctype="multipart/form-data" rimane obbligatorio per inviare i byte reali dei file al server Python.
+      Abbiamo rimosso l'attributo 'required' da entrambi gli input: ora i campi sono singolarmente facoltativi,
+      sarà il backend Python a verificare che almeno uno dei due sia stato inserito.
+    -->
+    <form method="POST" action="/dashboard" enctype="multipart/form-data">
+        
+        <!-- INPUT 1: File sospetto (RF-02, limite RNF-01: 25 MB) -->
+        <label for="malware_file">File sospetto (opzionale, max 25 MB):</label><br>
+        <input type="file" id="malware_file" name="malware_file"><br><br>
+        
+        <!-- INPUT 2: Dump SQL (RF-03, limite RNF-02: 100 MB) -->
+        <label for="sql_dump">Dump Database (opzionale, max 100 MB):</label><br>
+        <input type="file" id="sql_dump" name="sql_dump"><br><br>
+        
+        <!-- 
+          PULSANTE DI RIMOZIONE NATIVO (Zero JS):
+          Il type="reset" è un comando nativo del browser che svuota istantaneamente tutti i campi
+          del form se hai selezionato un file sbagliato, senza inviare alcuna richiesta al server.
+        -->
+        <button type="reset">Rimuovi file selezionati</button>
+        
+        <!-- PULSANTE DI AVVIO (RF-05): invia i dati in POST a Python -->
+        <button type="submit">Avvia scansione</button>
+    </form>
+</body>
+</html>
