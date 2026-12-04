@@ -58,8 +58,8 @@ class DatabaseConnection:
     network: str
 #------------------------------------------------------------------------------------------
     #BLOCCO 4: Definisce i tre tipi di dati che l'orchestratore raccoglie mentre avvia un container
-    @dataclass
-    class TelemetrySample:    #ogni secondo orchestratore chiede quanta CPU e RAM sta usando il container
+@dataclass
+class TelemetrySample:    #ogni secondo orchestratore chiede quanta CPU e RAM sta usando il container
         """Campione di telemetria (RF-13). cpu_percent è relativo al limite vCPU."""
         
         timestamp: float  #quando ha fatto la misurazione, in secondi dal 1970
@@ -83,7 +83,32 @@ class DatabaseConnection:
                     "memory_limit_bytes": self.memory_limit_bytes,
                     "memory_percent": round(self.memory_percent, 2),
                 }
-        
+@dataclass
+class LogLine:  #ogni volta che orchestratore riceve un messaggio di log da un container, lo salva in un oggetto LogLine e lo manda alla Web App
+    timestamp: float
+    environment: str
+    text: str
+
+    def to_dict(self) -> dict:
+        return {"timestamp": self.timestamp, "environment": self.environment, "text": self.text}
+
+
+@dataclass #Quando l'orchestratore riconosce un comportamento sospetto, crea un DetectedEvent:
+class DetectedEvent:
+    kind: EventKind
+    area: str  # "File" | "Database"
+    detail: str
+    timestamp: float = field(default_factory=time.time)
+
+    def to_dict(self) -> dict:
+        return {
+            "kind": self.kind.name,
+            "label": self.kind.value,
+            "area": self.area,
+            "detail": self.detail,
+            "timestamp": self.timestamp,
+        }
+
 #-------------------------------------------------------------------------------------
 #  BLOCCO 5: ERRORI E ECCEZIONI DELL'ORCHESTRATORE
 #con questo blocco definisco le eccezioni particolari, oltre quelle predefinite di Python, che l'orchestratore può sollevare quando qualcosa va storto. 
