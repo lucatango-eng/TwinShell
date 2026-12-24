@@ -1,135 +1,266 @@
+"""Interfaccia web di TwinShell: corrisponde alla classe WebApp del diagramma UML.
+
+Riceve le richieste del browser, controlla accesso (RF-01) e input (RF-04), acquisisce i
+file (RF-02, RF-03) e sceglie la pagina da mostrare. Non analizza nulla: la scansione
+spetta all'orchestratore, che verrà collegato nel punto segnato con TODO(T10).
+
+    Operazione UML     Funzione in questo file
+    submitInput        dashboard(), ramo POST
+    validateInput      controlla_upload()
+
+AVVIO: sempre dalla cartella principale del progetto (TwinShell/), con
+    python -m backend.web.app
+
+L'opzione -m fa cercare i moduli a partire da TwinShell/, quindi
+"from backend.config import ..." funziona. Con "python backend/web/app.py"
+Python cercherebbe dentro backend/web/ e non troverebbe il pacchetto backend.
+"""
+from __future__ import annotations
+
 import os
-import requests
-from flask import Flask, request, render_template, redirect, make_response
+import shutil
+import uuid
+from pathlib import Path
 
-# --- CONFIGURAZIONE PERCORSI E FLASK ---
-# Calcoliamo il percorso assoluto della cartella frontend/templates partendo dalla posizione di questo file.
-# Questo pattern evita l'errore "TemplateNotFound" se il server viene avviato da una directory diversa.
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-TEMPLATE_DIR = os.path.join(BASE_DIR, 'frontend', 'templates')
+from flask import Flask, redirect, render_template, request, url_for
+from werkzeug.datastructures import FileStorage
+from werkzeug.utils import secure_filename
 
-# Inizializziamo l'app Flask indicandogli dove trovare i file HTML
-app = Flask(__name__, template_folder=TEMPLATE_DIR)
+from backend.config import MB, get_settings
+from backend.web.auth import crea_auth_manager
 
-# --- CHIAVI E CREDENZIALI ---
-# Chiave API Web pubblica del progetto Firebase (TwinShell-Auth)
-FIREBASE_WEB_API_KEY = "AIzaSyB84KwOs_aJzfkxSCXq5mvccF0KvlqVvTg"
+# --- CONFIGURAZIONE ---
+# Percorsi assoluti: i template si trovano da qualunque cartella parta il server.
+BASE_DIR = Path(__file__).resolve().parents[2]
+FRONTEND_DIR = BASE_DIR / "frontend"
 
-# --- ROTTE DELL'APPLICAZIONE (ROUTING) ---
-@app.route('/login', methods=['GET', 'POST'])
+COOKIE_SESSIONE = "twinshell_session"
+# Una richiesta contiene anche intestazioni e separatori dei campi, non solo i file.
+MARGINE_FORM_BYTES = 1 * MB
+
+# I limiti (RNF-01, RNF-02) e la cartella di lavoro si decidono solo in config.py:
+# un valore scritto anche qui, prima o poi, sarebbe diverso dall'originale.
+settings = get_settings()
+auth_manager = crea_auth_manager()
+
+app = Flask(
+    __name__,
+    template_folder=str(FRONTEND_DIR / "templates"),
+    static_folder=str(FRONTEND_DIR / "static"),
+    static_url_path="/static",
+)
+# Prima barriera di RF-04: oltre questa soglia Flask rifiuta la richiesta senza leggerne i
+# campi (413). Vale per il totale: il limite del singolo file lo applica controlla_upload().
+app.config["MAX_CONTENT_LENGTH"] = (
+    settings.file_max_bytes + settings.dump_max_bytes + MARGINE_FORM_BYTES
+)
+
+
+# --- FUNZIONI DI SUPPORTO ---
+def in_mb(byte: int) -> str:
+    return f"{byte / MB:g} MB"
+
+
+def utente_corrente():
+    # Avere il cookie non basta: conta che il server riconosca il token e che non sia scaduto.
+    return auth_manager.get_user(request.cookies.get(COOKIE_SESSIONE))
+
+
+def mostra_dashboard(user, error=None, success=None, report=None, telemetry=None):
+    """Unico punto in cui si prepara la dashboard: ogni esito passa da qui.
+
+    Finché report e telemetry sono None, le due card mostrano un messaggio di attesa.
+    """
+    return render_template(
+        "dashboard.html",
+        username=user.username,
+        error=error,
+        success=success,
+        report=report,
+        telemetry=telemetry,
+        file_max=in_mb(settings.file_max_bytes),
+        dump_max=in_mb(settings.dump_max_bytes),
+    )
+
+
+def file_scelto(campo: str) -> FileStorage | None:
+    """Restituisce il file del campo, o None se l'utente non ha scelto nulla."""
+    # Un campo lasciato vuoto arriva comunque, ma con il nome vuoto.
+    upload = request.files.get(campo)
+    if upload is None or not (upload.filename or "").strip():
+        return None
+    return upload
+
+
+def dimensione(upload: FileStorage) -> int:
+    """Misura i byte ricevuti davvero (RNF-01, RNF-02).
+
+    Il client può dichiarare una dimensione falsa, quindi si misura il flusso: ci si
+    sposta alla fine e si legge la posizione, senza caricare il file in memoria.
+    """
+    upload.stream.seek(0, os.SEEK_END)
+    byte = upload.stream.tell()
+    upload.stream.seek(0)  # Si torna all'inizio, altrimenti salveremmo un file vuoto.
+    return byte
+
+
+def controlla_upload(campione: FileStorage | None, dump: FileStorage | None) -> str | None:
+    """Applica RF-04 (validateInput) e restituisce l'errore, o None se va tutto bene.
+
+    Controlla e basta, senza salvare: così un input non valido non lascia tracce su disco.
+    """
+    if campione is None and dump is None:
+        return "Seleziona almeno un file o un dump SQL prima di avviare la scansione."
+    if campione and dimensione(campione) > settings.file_max_bytes:
+        return f"Il file sospetto supera il limite di {in_mb(settings.file_max_bytes)}."
+    # L'attributo accept nel form si aggira facilmente: il controllo che conta è questo.
+    # Riguarda solo il nome, perciò il contenuto del dump resta comunque non fidato.
+    if dump and not dump.filename.strip().lower().endswith(".sql"):
+        return "Il dump del database deve essere un file con estensione .sql."
+    if dump and dimensione(dump) > settings.dump_max_bytes:
+        return f"Il dump SQL supera il limite di {in_mb(settings.dump_max_bytes)}."
+    return None
+
+
+def salva_upload(upload: FileStorage, cartella: Path, nome_di_riserva: str) -> None:
+    # Contromisura al path traversal: il nome arriva dall'utente, e "../../app.py"
+    # potrebbe uscire dalla cartella e sovrascrivere i nostri file.
+    nome = secure_filename(upload.filename)
+    # secure_filename elimina i caratteri non latini: di "数据.sql" resterebbe solo "sql".
+    # Se l'estensione è andata persa, usiamo il nome di riserva.
+    if not nome or Path(nome).suffix != Path(upload.filename.strip()).suffix:
+        nome = nome_di_riserva
+    cartella.mkdir(parents=True)
+    upload.save(cartella / nome)
+
+
+# --- ROTTE ---
+@app.get("/")
+def index():
+    return redirect(url_for("dashboard" if utente_corrente() else "login"))
+
+
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    # CASO 1: L'utente naviga sull'URL (richiesta GET)
-    if request.method == 'GET':
-        # Mostriamo semplicemente la pagina HTML statica
-        return render_template('login.html')
-    
-    # CASO 2: L'utente preme il tasto "Accedi" nel form (richiesta POST)
-    if request.method == 'POST':
-        # Estraiamo i dati che il form HTML ha inviato in automatico dal browser
-        email = request.form.get('email')
-        password = request.form.get('password')
-        
-        # Costruiamo la chiamata REST verso i server di Google.
-        # In questo modo rispettiamo il vincolo di progetto: il frontend non ha JS e non interagisce 
-        # mai direttamente con Firebase. È il server Python che fa da intermediario (Server-to-Server).
-        url = f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FIREBASE_WEB_API_KEY}"
-        payload = {
-            "email": email,
-            "password": password,
-            "returnSecureToken": True
-        }
-        
-        # Eseguiamo la richiesta POST verso Firebase
-        response = requests.post(url, json=payload)
-        
-        # Se Firebase risponde con 200 OK, le credenziali sono corrette
-        if response.status_code == 200:
-            data = response.json()
-            id_token = data.get("idToken") # Questo è il JWT (JSON Web Token) rilasciato da Firebase
-            
-            # Prepariamo il reindirizzamento alla pagina protetta
-            resp = make_response(redirect('/dashboard'))
-            
-            # SALVATAGGIO SICURO DELLA SESSIONE:
-            # Inseriamo il token JWT in un cookie impostando il flag 'httponly=True'.
-            # È una misura di sicurezza vitale: impedisce a qualsiasi script lato client di leggere o rubare,
-            # forzandolo a viaggiare solo nelle intestazioni HTTP.
-            resp.set_cookie('twinshell_session', id_token, httponly=True)
-            
-            return resp
-        else:
-            # Se Firebase restituisce un errore (es. 400), la password o l'email sono errate
-            return "Errore di accesso: credenziali non valide.", 401
+    if request.method == "GET":
+        if utente_corrente():
+            return redirect(url_for("dashboard"))
+        return render_template("login.html")
 
-@app.route('/dashboard', methods=['GET', 'POST'])
+    username = request.form.get("username", "")
+    token = auth_manager.login(username, request.form.get("password", ""))
+    if token is None:
+        # Messaggio volutamente generico: dire quale dei due dati è sbagliato
+        # confermerebbe a un estraneo che quell'utente esiste.
+        errore = "Nome utente o password non corretti."
+        return render_template("login.html", error=errore, username=username), 401
+
+    # Se il browser aveva già una sessione, quella vecchia non deve restare valida.
+    auth_manager.logout(request.cookies.get(COOKIE_SESSIONE))
+
+    risposta = redirect(url_for("dashboard"))
+    risposta.set_cookie(
+        COOKIE_SESSIONE,
+        token,
+        max_age=auth_manager.session_timeout,
+        httponly=True,  # Anche con un attacco XSS, uno script non può leggere il token.
+        samesite="Lax",  # Altri siti non possono inviare form a nome dell'utente (CSRF).
+        # Niente secure=True: in locale usiamo HTTP. In produzione, con HTTPS, va aggiunto.
+    )
+    return risposta
+
+
+@app.post("/logout")
+def logout():
+    # Solo POST: GET non deve cambiare lo stato del server. Basterebbe un link, o il
+    # precaricamento di una pagina, per disconnettere l'utente.
+    # Prima si annulla la sessione sul server: togliere solo il cookie non basterebbe,
+    # perché una copia del token resterebbe valida.
+    auth_manager.logout(request.cookies.get(COOKIE_SESSIONE))
+    risposta = redirect(url_for("login"))
+    risposta.delete_cookie(COOKIE_SESSIONE, httponly=True, samesite="Lax")
+    return risposta
+
+
+@app.route("/dashboard", methods=["GET", "POST"])
 def dashboard():
-    # --- 1. CONTROLLO ACCESSO (RF-01) ---
-    # Leggiamo il cookie HttpOnly. Se manca, l'utente non ha effettuato il login e viene rimandato indietro.
-    token = request.cookies.get('twinshell_session')
-    if not token:
-        return redirect('/login')
-        
-    # --- 2. VISUALIZZAZIONE PAGINA (Richiesta GET) ---
-    if request.method == 'GET':
-        return render_template('dashboard.html')
-        
-    # --- 3. ELABORAZIONE UPLOAD (Richiesta POST) ---
-    if request.method == 'POST':
-        # Estraiamo gli oggetti file dalla richiesta.
-        # Nota tecnica: anche se un campo file viene lasciato vuoto dall'utente, Flask crea comunque 
-        # un oggetto FileStorage, ma il suo attributo '.filename' sarà una stringa vuota "".
-        target_file = request.files.get('malware_file')
-        sql_dump = request.files.get('sql_dump')
-        
-        # Verifichiamo con valori booleani (True/False) quali file sono stati effettivamente caricati
-        has_file = bool(target_file and target_file.filename.strip())
-        has_dump = bool(sql_dump and sql_dump.filename.strip())
-        
-        # VALIDAZIONE RF-04 (Input vuoto):
-        # Se l'utente preme "Avvia scansione" senza aver selezionato nemmeno un file, blocchiamo tutto.
-        if not has_file and not has_dump:
-            return "Errore (RF-04): Devi selezionare almeno un file o un dump SQL prima di avviare la scansione.", 400
-            
-        # VALIDAZIONE RF-04 & RNF-01 (Controllo peso File <= 25 MB, eseguito SOLO se il file è presente):
-        if has_file:
-            target_file.seek(0, os.SEEK_END)  # Sposta il cursore alla fine del flusso binario per misurarlo
-            file_size = target_file.tell()     # Legge la dimensione esatta in byte
-            target_file.seek(0)                # Riporta il cursore all'inizio (0) per non salvare un file vuoto
-            
-            if file_size > 25 * 1024 * 1024:
-                return "Errore (RF-04): Il file caricato supera il limite massimo di 25 MB (RNF-01).", 400
-                
-        # VALIDAZIONE RF-04 & RNF-02 (Controllo peso Dump SQL <= 100 MB, eseguito SOLO se il dump è presente):
-        if has_dump:
-            sql_dump.seek(0, os.SEEK_END)
-            dump_size = sql_dump.tell()
-            sql_dump.seek(0)
-            
-            if dump_size > 100 * 1024 * 1024:
-                return "Errore (RF-04): Il dump SQL supera il limite massimo di 100 MB (RNF-02).", 400
-        
-        # --- 4. SALVATAGGIO TEMPORANEO SUL SERVER ---
-        # Teniamo traccia di cosa abbiamo salvato per dare un riscontro preciso all'utente
-        elementi_salvati = []
-        
-        if has_file:
-            # os.makedirs garantisce che la cartella esista prima di scriverci dentro
-            sample_dir = os.path.join(BASE_DIR, 'sandbox', 'samples')
-            os.makedirs(sample_dir, exist_ok=True)
-            target_file.save(os.path.join(sample_dir, target_file.filename))
-            elementi_salvati.append(f"File: {target_file.filename}")
-            
-        if has_dump:
-            dump_dir = os.path.join(BASE_DIR, 'tests', 'data')
-            os.makedirs(dump_dir, exist_ok=True)
-            sql_dump.save(os.path.join(dump_dir, sql_dump.filename))
-            elementi_salvati.append(f"Dump SQL: {sql_dump.filename}")
-            
-        # Uniamo i nomi dei file salvati in una stringa leggibile
-        riepilogo = " e ".join(elementi_salvati)
-        return f"Scansione avviata! Elementi acquisiti con successo -> {riepilogo}"
+    # RF-01: il controllo viene prima di tutto, così chi non è autenticato viene
+    # respinto prima che il server elabori i suoi file.
+    user = utente_corrente()
+    if user is None:
+        return redirect(url_for("login"))
+    if request.method == "GET":
+        return mostra_dashboard(user)
+
+    # Da qui in poi è submitInput. RF-05: si leggono solo i due file (RF-02, RF-03). Eventuali
+    # parametri tecnici aggiunti a mano alla richiesta vengono ignorati.
+    campione = file_scelto("malware_file")
+    dump = file_scelto("sql_dump")
+
+    # Prima si controlla tutto, poi si salva: niente file a metà se uno dei due non va bene.
+    errore = controlla_upload(campione, dump)
+    if errore:
+        return mostra_dashboard(user, error=errore), 400
+
+    # Una cartella UUID per scansione: con più scansioni insieme (RNF-05) due file omonimi non
+    # si sovrascrivono, e per la pulizia (RF-20) basta eliminare una sola cartella.
+    cartella_scansione = Path(settings.work_dir) / str(uuid.uuid4())
+    try:
+        # Sottocartelle separate, perché i due file potrebbero avere lo stesso nome.
+        if campione:
+            salva_upload(campione, cartella_scansione / "file", "file_sospetto")
+        if dump:
+            salva_upload(dump, cartella_scansione / "dump", "dump.sql")
+    except OSError:
+        # Per esempio disco pieno, permessi mancanti o blocco dell'antivirus. Il dettaglio
+        # va nel log e non nella pagina, perché rivelerebbe i percorsi del server.
+        app.logger.exception("Salvataggio degli upload non riuscito")
+        shutil.rmtree(cartella_scansione, ignore_errors=True)
+        errore = "Non è stato possibile salvare i file sul server. Riprova."
+        return mostra_dashboard(user, error=errore), 500
+
+    # TODO(T10): integrazione orchestratore/scanner/risk
+    # Da qui la scansione potrà partire usando i file dentro cartella_scansione.
+    # I risultati andranno passati a mostra_dashboard() con questa forma:
+    #   report    = {"score": 72, "level": "Alto", "threats": ["...", "..."]}
+    #   telemetry = {"cpu_percent": 12.5, "ram_percent": 40.0, "logs": ["...", "..."]}
+    # A fine scansione cartella_scansione va eliminata (RF-20).
+
+    ricevuti = [f.filename for f in (campione, dump) if f]
+    return mostra_dashboard(user, success=f"File acquisiti: {', '.join(ricevuti)}.")
+
+
+# --- GESTIONE ERRORI E SICUREZZA ---
+@app.errorhandler(413)
+def richiesta_troppo_grande(_errore):
+    user = utente_corrente()
+    if user is None:
+        return render_template("login.html", error="Richiesta troppo grande."), 413
+    errore = (
+        f"I file inviati sono troppo grandi: massimo {in_mb(settings.file_max_bytes)} per il "
+        f"file sospetto e {in_mb(settings.dump_max_bytes)} per il dump SQL."
+    )
+    return mostra_dashboard(user, error=errore), 413
+
+
+@app.after_request
+def intestazioni_di_sicurezza(risposta):
+    # Il browser rifiuta qualsiasi script: il vincolo "zero JavaScript" diventa una difesa
+    # contro l'XSS. 'self' ammette solo risorse nostre, compresi foglio di stile e logo.
+    risposta.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'none'; form-action 'self'; frame-ancestors 'self'"
+    )
+    # Il browser deve fidarsi del tipo dichiarato, senza indovinarlo dal contenuto.
+    risposta.headers["X-Content-Type-Options"] = "nosniff"
+    if request.endpoint != "static":
+        # Dopo il logout, il tasto "Indietro" non deve mostrare la dashboard salvata.
+        risposta.headers["Cache-Control"] = "no-store"
+    return risposta
+
 
 # --- AVVIO DEL SERVER ---
-if __name__ == '__main__':
-    # debug=True permette di riavviare il server in automatico a ogni salvataggio del codice
-    app.run(debug=True)
+if __name__ == "__main__":
+    # 127.0.0.1: il server risponde solo a questo computer, non al resto della rete.
+    # Il debug è spento di norma: la sua console permette di eseguire codice sul server.
+    # Per attivarlo mentre si sviluppa: TWINSHELL_DEBUG=1
+    app.run(host="127.0.0.1", port=5000, debug=os.environ.get("TWINSHELL_DEBUG") == "1")
