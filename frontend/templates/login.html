@@ -1,30 +1,45 @@
+{# Pagina di accesso (RF-01). I commenti sono in Jinja2 e non in HTML perché il server li
+   elimina: chi apre "Visualizza sorgente" non legge le note interne del progetto. #}
 <!DOCTYPE html>
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <title>TwinShell - Accesso</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Accesso - TwinShell</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo_twinshell_crop.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-    <h2>Accesso Piattaforma TwinShell</h2>
-    
-    <!-- 
-        Form in puro HTML, zero JavaScript. 
-        Quando si preme il submit, i dati degli input (email e password) vengono pacchettizzati 
-        nativamente dal browser e inviati in POST alla rotta /login del backend Python.
-    -->
-    <form method="POST" action="/login">
-        
-        <!-- Campo per l'email aziendale (il tag 'name' è quello che Python leggerà con request.form.get) -->
-        <label for="email">Email aziendale:</label>
-        <input type="email" id="email" name="email" required><br><br>
-        
-        <!-- Campo per la password -->
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required><br><br>
-        
-        <!-- Bottone di invio nativo del browser -->
-        <button type="submit">Avvia scansione (Accedi)</button>
-        
-    </form>
+<body class="login-page">
+    <main class="login-box">
+        {# Con <img> il browser tratta l'SVG come un'immagine e non esegue mai eventuali
+           script al suo interno. Incollare l'SVG nella pagina non darebbe questa garanzia. #}
+        <img class="login-logo" src="{{ url_for('static', filename='logo_twinshell_crop.svg') }}"
+             alt="Logo TwinShell: un paguro e la sua replica olografica" width="742" height="262">
+        <h1 class="brand">TwinShell</h1>
+        <p class="hint">Accedi per controllare file sospetti e copie di database.</p>
+
+        {% if error %}
+        <p class="alert alert-error" role="alert">{{ error }}</p>
+        {% endif %}
+
+        {# method="POST": con GET la password finirebbe nell'indirizzo, nella cronologia e nei log. #}
+        <form method="POST" action="{{ url_for('login') }}">
+            <div class="field">
+                <label for="username">Nome utente o email</label>
+                {# type="text" e non "email": deve accettare anche nomi come "impiegato".
+                   Dopo un errore si ripropone il nome utente, mai la password. #}
+                <input type="text" id="username" name="username" value="{{ username or '' }}"
+                       autocomplete="username" autocapitalize="none" required autofocus>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password"
+                       autocomplete="current-password" required>
+            </div>
+
+            <button type="submit" class="button button-primary button-wide">Accedi</button>
+        </form>
+    </main>
 </body>
 </html>

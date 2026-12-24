@@ -1,0 +1,349 @@
+/* TwinShell: foglio di stile unico, senza framework né risorse esterne.
+   È un file separato e non <style> nella pagina perché la Content-Security-Policy
+   ammette solo stili serviti dal nostro server. */
+
+/* --- PALETTE, ricavata dal logo ---
+   Tre famiglie con ruoli separati: l'interfaccia usa ardesia e ottanio, il marchio usa
+   l'ambra solo nella linea bicolore, verde/arancione/rosso sono riservati ai significati.
+   Se un pulsante fosse arancione, sembrerebbe un avviso di rischio medio (RF-18). */
+:root {
+    /* Interfaccia: ardesia del terminale nel guscio sinistro */
+    --ink: #1f2937;
+    --ink-soft: #566173;
+
+    /* Interfaccia: azzurro/ottanio del paguro di destra */
+    --teal: #0f6b7a;          /* Più scuro del logo: il testo bianco deve restare leggibile */
+    --teal-dark: #0a4f5b;
+    --teal-line: #78c0cc;
+    --teal-soft: #e3f3f6;
+    --page: #f1f8fa;
+    --surface: #ffffff;
+    --line: #c7dde2;          /* Bordi dei riquadri, solo estetici */
+    --control: #6b8b93;       /* Bordi di campi e pulsanti: più marcati, devono farsi notare */
+
+    /* Marchio: dall'ambra del paguro di sinistra all'azzurro della replica */
+    --brand-line: linear-gradient(90deg, #f29a4a, #22d3ee);
+
+    /* Significati (RF-18): tono scuro per i testi, tono -light per le luci del semaforo */
+    --low: #2b7a1f;
+    --low-light: #4cc23a;
+    --medium: #a85a00;
+    --medium-light: #ff9f0a;
+    --high: #b9251c;
+    --high-light: #f04438;
+
+    --radius: 6px;
+}
+
+/* --- BASE --- */
+* {
+    box-sizing: border-box; /* La larghezza comprende anche bordo e spazio interno */
+}
+
+body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+}
+
+h1, h2, h3, p {
+    margin: 0 0 0.75rem;
+}
+
+h1 { font-size: 1.5rem; line-height: 1.25; }
+h2 { font-size: 1.2rem; line-height: 1.3; }
+h3 { font-size: 1rem; margin-top: 1.25rem; }
+
+.hint {
+    color: var(--ink-soft);
+    font-size: 0.925rem;
+}
+
+/* Contorno visibile per chi si sposta con la tastiera */
+:focus-visible {
+    outline: 3px solid var(--teal);
+    outline-offset: 2px;
+}
+
+/* --- BARRA IN ALTO --- */
+.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 1.5rem calc(0.6rem + 3px);
+    /* Fondo bianco come quello del logo, così l'immagine non mostra il suo riquadro.
+       La linea bicolore è un secondo sfondo, alto 3px e appoggiato in basso. */
+    background: var(--brand-line) bottom / 100% 3px no-repeat, var(--surface);
+}
+
+.topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+/* Si fissa solo l'altezza: con width: auto le proporzioni del logo restano corrette */
+.topbar-logo {
+    display: block;
+    width: auto;
+    height: 3.25rem;
+}
+
+.brand {
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.topbar-user {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    overflow-wrap: anywhere; /* Un'email lunga va a capo invece di uscire dallo schermo */
+}
+
+/* --- STRUTTURA DELLA PAGINA --- */
+.page {
+    max-width: 64rem;
+    margin: 0 auto;
+    padding: 1.5rem;
+}
+
+.panel {
+    padding: 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+/* Due colonne se c'è spazio, una sola sugli schermi stretti */
+.upload-grid,
+.results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: 1.5rem;
+}
+
+.results-grid {
+    margin-top: 1.5rem;
+}
+
+/* --- PAGINA DI ACCESSO --- */
+.login-page {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    padding: 1rem;
+}
+
+.login-box {
+    width: 100%;
+    max-width: 24rem;
+    padding: 2rem;
+    background: var(--brand-line) top / 100% 4px no-repeat, var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.login-logo {
+    display: block;
+    width: 100%;
+    max-width: 17rem;
+    height: auto;
+    margin: 0 auto 1rem;
+}
+
+.login-box .brand {
+    margin-bottom: 0.25rem;
+    font-size: 1.75rem;
+    text-align: center;
+}
+
+.login-box .hint { text-align: center; }
+
+/* --- CAMPI E PULSANTI --- */
+.field {
+    margin: 1rem 0;
+    min-width: 0; /* Permette al campo file di restringersi nella griglia */
+}
+
+.field label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+}
+
+.field input {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: var(--radius);
+    color: inherit;
+    font: inherit;
+}
+
+.field input:hover,
+.field input:focus {
+    border-color: var(--teal);
+}
+
+.field input[type="file"] {
+    background: var(--page);
+    border-style: dashed;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.button {
+    padding: 0.6rem 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: var(--radius);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.button:hover {
+    background: var(--teal-soft);
+    border-color: var(--teal);
+}
+
+.button-primary {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #ffffff;
+}
+
+.button-primary:hover { background: var(--teal-dark); }
+
+.button-small { padding: 0.35rem 0.9rem; }
+
+.button-wide { width: 100%; }
+
+/* --- AVVISI ---
+   Verde e rosso non compaiono in nessun altro elemento dell'interfaccia. Il simbolo iniziale
+   distingue errore e successo anche per chi non vede bene i colori. */
+.alert {
+    display: flex;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+    padding: 0.75rem 1rem;
+    border-left: 5px solid;
+    border-radius: var(--radius);
+    overflow-wrap: anywhere; /* I nomi dei file possono essere molto lunghi */
+}
+
+.alert-error {
+    background: #fdebe9;
+    border-color: var(--high);
+    color: #7d1c17;
+}
+
+.alert-error::before {
+    content: "!";
+    font-weight: 700;
+}
+
+.alert-success {
+    background: #e9f6e2;
+    border-color: var(--low);
+    color: #1d5214;
+}
+
+.alert-success::before {
+    content: "✓";
+    font-weight: 700;
+}
+
+/* --- ESITO: SEMAFORO (RF-18) --- */
+.verdict {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.verdict p { margin: 0; }
+
+.verdict .verdict-level {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.traffic-light {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    background: var(--ink);
+    border-radius: 2rem;
+}
+
+/* Tutte le luci partono spente... */
+.light {
+    width: 1.75rem;
+    height: 1.75rem;
+    background: #475569;
+    border-radius: 50%;
+}
+
+/* ...e la classe del verdetto accende solo quella giusta */
+.risk-low .light-low { background: var(--low-light); }
+.risk-medium .light-medium { background: var(--medium-light); }
+.risk-high .light-high { background: var(--high-light); }
+
+.risk-low .verdict-level { color: var(--low); }
+.risk-medium .verdict-level { color: var(--medium); }
+.risk-high .verdict-level { color: var(--high); }
+
+.threats {
+    margin: 0;
+    padding-left: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+/* --- MONITORAGGIO (sola lettura) --- */
+.metric {
+    display: grid;
+    grid-template-columns: 3rem 1fr 4rem;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.metric meter {
+    width: 100%;
+    height: 1.25rem;
+}
+
+/* La barra nativa sarebbe verde, come il rischio basso: qui misura solo un consumo,
+   quindi usa il colore dell'interfaccia. Ogni motore di browser ha il suo selettore. */
+.metric meter::-webkit-meter-optimum-value { background: var(--teal); }
+.metric meter::-moz-meter-bar { background: var(--teal); }
+
+.metric strong { text-align: right; }
+
+.log {
+    max-height: 14rem;
+    margin: 0;
+    padding: 0.75rem;
+    overflow: auto;
+    background: var(--page);
+    border: 1px solid var(--teal-line);
+    border-radius: var(--radius);
+    font: 0.875rem/1.5 Consolas, monospace;
+}
+
+.empty {
+    margin: 0;
+    color: var(--ink-soft);
+}
