@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="129 191 742 262" width="742" height="262">
+  <defs>
+    <linearGradient id="gShell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd9a8"/><stop offset=".45" stop-color="#f29a4a"/><stop offset="1" stop-color="#b85a22"/>
+    </linearGradient>
+    <linearGradient id="gSpire" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe6c4"/><stop offset="1" stop-color="#d9772f"/>
+    </linearGradient>
+    <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f27a4b"/><stop offset="1" stop-color="#c2412a"/>
+    </linearGradient>
+    <linearGradient id="gClaw" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9a63"/><stop offset="1" stop-color="#c2412a"/>
+    </linearGradient>
+    <radialGradient id="gEye" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#666"/><stop offset=".4" stop-color="#111"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <filter id="holo" x="-10%" y="-10%" width="120%" height="120%">
+      <feColorMatrix type="matrix" values="0.3 0.3 0.3 0 0  0.3 0.5 0.5 0 0.30  0.3 0.6 0.7 0 0.40  0 0 0 0.62 0"/>
+    </filter>
+
+    <g id="crab" stroke-linecap="round" stroke-linejoin="round">
+      <!-- gambe -->
+      <g fill="none">
+        <path d="M70 56 L60 80 L70 95 M90 58 L90 82 L102 95 M110 56 L126 80 L138 95" stroke="#4a1c10" stroke-width="12"/>
+        <path d="M70 56 L60 80 L70 95 M90 58 L90 82 L102 95 M110 56 L126 80 L138 95" stroke="#d4552f" stroke-width="7"/>
+      </g>
+      <!-- chela piccola -->
+      <path d="M112 50 L136 64 L150 58" fill="none" stroke="#4a1c10" stroke-width="13"/>
+      <path d="M112 50 L136 64 L150 58" fill="none" stroke="#e0633a" stroke-width="8"/>
+      <ellipse cx="160" cy="57" rx="14" ry="9" fill="url(#gClaw)" stroke="#4a1c10" stroke-width="4"/>
+      <!-- antenne -->
+      <path d="M118 12 Q150 -14 190 -10 M122 18 Q165 2 196 14" fill="none" stroke="#4a1c10" stroke-width="3"/>
+      <!-- occhi -->
+      <path d="M100 10 L96 -22 M116 10 L128 -18" fill="none" stroke="#4a1c10" stroke-width="9"/>
+      <path d="M100 10 L96 -22 M116 10 L128 -18" fill="none" stroke="#f08a5a" stroke-width="4.5"/>
+      <circle cx="95" cy="-27" r="11" fill="url(#gEye)" stroke="#4a1c10" stroke-width="3"/><circle cx="91" cy="-31" r="3.2" fill="#fff" stroke="none"/>
+      <circle cx="130" cy="-23" r="11" fill="url(#gEye)" stroke="#4a1c10" stroke-width="3"/><circle cx="126" cy="-27" r="3.2" fill="#fff" stroke="none"/>
+      <!-- chela grande -->
+      <path d="M112 40 L136 50 L156 34" fill="none" stroke="#4a1c10" stroke-width="17"/>
+      <path d="M112 40 L136 50 L156 34" fill="none" stroke="url(#gClaw)" stroke-width="11"/>
+      <path d="M148 30 C152 -2 196 -8 212 14 C216 24 206 32 196 28 C190 24 184 20 177 24 C172 30 168 44 158 46 C150 46 146 38 148 30 Z" fill="url(#gClaw)" stroke="#4a1c10" stroke-width="5"/>
+      <path d="M196 28 C190 24 184 20 177 24" fill="none" stroke="#4a1c10" stroke-width="3"/>
+      <circle cx="186" cy="8" r="2.4" fill="#ffb78c" stroke="none"/><circle cx="172" cy="12" r="2" fill="#ffb78c" stroke="none"/>
+      <!-- corpo -->
+      <ellipse cx="82" cy="36" rx="40" ry="28" fill="url(#gBody)" stroke="#4a1c10" stroke-width="5"/>
+      <path d="M104 22 C118 14 134 26 126 40 C118 52 98 52 90 44 Z" fill="url(#gBody)" stroke="#4a1c10" stroke-width="5"/>
+      <g transform="translate(6.3,9) scale(.85)">
+      <!-- guscio: spira -->
+      <path d="M-90 -62 C-98 -102 -78 -136 -52 -150 C-36 -138 -28 -108 -38 -78 Z" fill="url(#gSpire)" stroke="#4a1c10" stroke-width="6"/>
+      <path d="M-82 -88 Q-60 -78 -38 -92 M-78 -112 Q-58 -104 -42 -116" fill="none" stroke="#8a3d14" stroke-width="3.5"/>
+      <!-- guscio: giro principale -->
+      <path d="M-126 52 C-150 -14 -112 -86 -40 -94 C24 -100 66 -58 60 4 C56 44 34 72 -8 78 C-50 84 -100 80 -126 52 Z" fill="url(#gShell)" stroke="#4a1c10" stroke-width="6"/>
+      <g fill="none" stroke="#8a3d14" stroke-width="3.5" opacity=".85">
+        <path d="M-128 40 Q-96 -26 -30 -76"/>
+        <path d="M-112 70 Q-70 6 6 -52"/>
+        <path d="M-70 80 Q-24 26 44 -20"/>
+      </g>
+      <g fill="none" stroke="#ffe9cf" stroke-width="3" opacity=".7">
+        <path d="M-120 22 Q-90 -40 -36 -82"/><path d="M-96 60 Q-56 2 12 -44"/>
+      </g>
+      <!-- apertura -->
+      <ellipse cx="42" cy="26" rx="26" ry="46" transform="rotate(-8 42 26)" fill="#4a1c10" stroke="#f6dfbb" stroke-width="7"/>
+      <path d="M62 30 C72 20 80 30 76 44 C70 56 56 54 52 46 Z" fill="url(#gBody)" stroke="#4a1c10" stroke-width="4"/>
+      <!-- badge terminale -->
+      <rect x="-90" y="-38" width="68" height="48" rx="9" fill="#1f2937" stroke="#4a1c10" stroke-width="4"/>
+      <circle cx="-80" cy="-29" r="2.6" fill="#ff8a3d" stroke="none"/><circle cx="-72" cy="-29" r="2.6" fill="#22d3ee" stroke="none"/><circle cx="-64" cy="-29" r="2.6" fill="#fff" stroke="none"/>
+      </g>
+    </g>
+  </defs>
+
+  <rect y="150" width="1000" height="500" fill="#ffffff"/>
+
+  <!-- ombre -->
+  <ellipse cx="320" cy="436" rx="185" ry="12" fill="#000" opacity=".1"/>
+  <ellipse cx="680" cy="436" rx="185" ry="12" fill="#000" opacity=".1"/>
+
+  <!-- ORIGINALE -->
+  <g transform="translate(255,330) scale(1.1)"><use href="#crab"/></g>
+  <text x="223" y="333" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="25" fill="#22d3ee">&gt;_</text>
+
+  <!-- REPLICA -->
+  <g filter="url(#holo)">
+    <g transform="translate(745,330) scale(-1.1,1.1)" stroke-dasharray="1 0"><use href="#crab"/></g>
+  </g>
+  <text x="777" y="333" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="25" fill="#22d3ee" opacity=".8">{ }</text>
+
+  <text x="500" y="548" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="96" fill="#1f2937">Twin<tspan fill="#ff8a3d">Shell</tspan><tspan fill="#22d3ee">_</tspan></text>
+  <text x="500" y="596" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="24" fill="#6b7280" letter-spacing="3">sandbox · replica · sql injection risk</text>
+</svg>
