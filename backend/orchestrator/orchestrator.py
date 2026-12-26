@@ -195,6 +195,46 @@ class ScanSession:
         self.checkpoint()
         self.orchestrator.check_health(env, exit_is_failure=True)
 
+#BLOCCO 4 - classe DockerOrchestrator
+#ScanSession decide cosa fare e quando. DockerOrchestrator sa come farlo, perché parla con
+# Docker. Ce n'è uno solo per tutto il backend, e tutte le sessioni lo condividono.
+#Questo blocco contiene ciò che serve all'avvio del backend. Possiamo definirloc ome il "muratore" 
+
+
+class DockerOrchestrator: 
+    def __init__(self, settings: Settings, client: docker.DockerClient | None = None):
+        self.settings = settings
+        self.client = client or docker.from_env()
+
+    def session(self, scan_id: str, sink: TelemetrySink) -> ScanSession: #Crea una ScanSession passandole self, cioè il muratore stesso
+        return ScanSession(self, scan_id, sink)
+
+    def ensure_images(self) -> None: #Per creare un container serve la sua immagine
+        """Verifica le immagini all'avvio: un ``docker pull`` durante la scansione
+        consumerebbe il tempo di RNF-03/RNF-04."""
+        try:
+            self.client.images.get(self.settings.sandbox_image) #cerca immagine su computer
+        except ImageNotFound as exc:
+            raise OrchestratorError(
+                f"immagine {self.settings.sandbox_image} assente: eseguire "
+                f"'docker build -t {self.settings.sandbox_image} ./sandbox'"
+            ) from exc
+        try:
+            self.client.images.get(self.settings.db_image)
+        except ImageNotFound:
+            log.info("download immagine %s", self.settings.db_image)
+            self.client.images.pull(self.settings.db_image)
+
+    def reap_orphans(self) -> int:
+        """Rimuove ambienti rimasti da un arresto anomalo del backend (RU-04)."""
+        label = f"{policies.LABEL_MANAGED}=true"
+        removed = 0
+        for container in self.client.containers.list(all=True, filters={"label": label}):
+            self._remove_container(container)
+            removed += 1
+        for network in self.client.networks.list(filters={"label": label}):
+            self._remove_network(network)
+        return removed
 
 
 
