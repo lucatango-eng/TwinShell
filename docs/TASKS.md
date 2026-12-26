@@ -28,7 +28,7 @@ Come si usa questo file:
 
 | T9 | SQLi sulla replica isolata e prioritizzazione (RF-09..12) | 8 | 2 | 4 | T4, T5 | da assegnare | da fare | |
 
-| T10 | Integrazione dei componenti | 12 | 4 | 3 | T6, T7, T8, T9 | tutti | da fare | |
+| T10 | Integrazione dei componenti | 12 | 4 | 3 | T6, T7, T8, T9 | Luca Vincenzo Tango | in corso (lato web, telemetria live e stub T10 completati; manca aggancio a DockerOrchestrator, SQLi e Risk) | feat/web-orchestrator-integration |
 
 | T11 | Test di isolamento, SQLi e prestazioni | 12 | 4 | 3 | T10 | tutti | da fare | |
 

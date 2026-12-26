@@ -1,6 +1,7 @@
-{# Pagina principale: acquisizione dei file (RF-02, RF-03, RF-05), esito (RF-18) e telemetria.
+{# Pagina principale: acquisizione dei file (RF-02, RF-03, RF-05) ed elenco delle scansioni.
+   Esito e telemetria di ogni scansione sono in scan.html.
    Jinja2 la compila sul server e il browser riceve solo HTML. L'escape automatico di
-   {{ ... }} rende innocui nomi di file e log scritti da un malware (contromisura XSS). #}
+   {{ ... }} rende innocui i nomi dei file scelti da un malintenzionato (contromisura XSS). #}
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -30,9 +31,6 @@
     <main class="page">
         {% if error %}
         <p class="alert alert-error" role="alert">{{ error }}</p>
-        {% endif %}
-        {% if success %}
-        <p class="alert alert-success" role="status">{{ success }}</p>
         {% endif %}
 
         <section class="panel">
@@ -70,64 +68,28 @@
             </form>
         </section>
 
-        <div class="results-grid">
-            <section class="panel">
-                <h2>Esito della valutazione</h2>
-                {% if report is not none %}
-                    {# RF-18: la fascia la decide il backend, qui si sceglie solo il colore. #}
-                    {% set classi = {'Basso': 'risk-low', 'Medio': 'risk-medium', 'Alto': 'risk-high'} %}
-                    <div class="verdict {{ classi.get(report.level, '') }}">
-                        {# Il colore da solo non basta a chi è daltonico o usa uno screen reader:
-                           la fascia è sempre scritta anche a parole. #}
-                        <div class="traffic-light" aria-hidden="true">
-                            <span class="light light-high"></span>
-                            <span class="light light-medium"></span>
-                            <span class="light light-low"></span>
-                        </div>
-                        <div>
-                            <p class="verdict-level">Rischio {{ report.level | lower }}</p>
-                            <p>Punteggio: <strong>{{ report.score }}</strong> su 100</p>
-                        </div>
-                    </div>
-
-                    <h3>Minacce confermate</h3>
-                    {% if report.threats %}
-                    <ul class="threats">
-                        {% for threat in report.threats %}
-                        <li>{{ threat }}</li>
-                        {% endfor %}
-                    </ul>
-                    {% else %}
-                    <p>Nessuna minaccia confermata.</p>
-                    {% endif %}
-                {% else %}
-                    <p class="empty">Il risultato comparirà qui al termine di una scansione.</p>
-                {% endif %}
-            </section>
-
-            <section class="panel">
-                {# Solo lettura: nessun comando da qui può raggiungere l'ambiente isolato. #}
-                <h2>Monitoraggio in tempo reale</h2>
-                {% if telemetry is not none %}
-                    {# <meter> disegna la barra senza stili in linea, che la CSP bloccherebbe. #}
-                    <div class="metric">
-                        <span id="cpu_label">CPU</span>
-                        <meter min="0" max="100" value="{{ telemetry.cpu_percent }}" aria-labelledby="cpu_label"></meter>
-                        <strong>{{ telemetry.cpu_percent }}%</strong>
-                    </div>
-                    <div class="metric">
-                        <span id="ram_label">RAM</span>
-                        <meter min="0" max="100" value="{{ telemetry.ram_percent }}" aria-labelledby="ram_label"></meter>
-                        <strong>{{ telemetry.ram_percent }}%</strong>
-                    </div>
-
-                    <h3>Ultime righe di log</h3>
-                    <pre class="log" tabindex="0">{{ telemetry.logs | join('\n') }}</pre>
-                {% else %}
-                    <p class="empty">I dati compariranno qui durante una scansione. Sono in sola lettura.</p>
-                {% endif %}
-            </section>
-        </div>
+        {% if recent_scans %}
+        <section class="panel recent-scans">
+            <h2>Scansioni recenti</h2>
+            <ul class="scan-list">
+                {# Solo le ultime 10, per tenere il pannello compatto. #}
+                {% for record in recent_scans[:10] %}
+                {% set scan = record.snapshot() %}
+                <li>
+                    <span class="badge badge-{{ scan.status }}">{{ scan.status_label }}</span>
+                    <span class="scan-files">
+                        {{ scan.filenames | join(', ') }}
+                        <span class="hint">{{ scan.started_at }}</span>
+                    </span>
+                    {# "Apri" ripetuto dieci volte non dice nulla a uno screen reader:
+                       aria-label aggiunge di quale scansione si tratta. #}
+                    <a href="{{ url_for('pagina_scansione', scan_id=scan.scan_id) }}"
+                       aria-label="Apri la scansione di {{ scan.filenames | join(', ') }} del {{ scan.started_at }}">Apri</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
     </main>
 </body>
 </html>
