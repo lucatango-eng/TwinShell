@@ -1,8 +1,9 @@
 """Interfaccia web di TwinShell: corrisponde alla classe WebApp del diagramma UML.
 
 Riceve le richieste del browser, controlla accesso (RF-01) e input (RF-04), acquisisce i
-file (RF-02, RF-03) e sceglie la pagina da mostrare. Non analizza nulla: la scansione
-spetta all'orchestratore, che verrà collegato nel punto segnato con TODO(T10).
+file (RF-02, RF-03) e sceglie la pagina da mostrare. Non analizza nulla: affida i file a
+ScanManager, che esegue la scansione in background. L'orchestratore reale verrà collegato
+in backend/web/scan_runner.py (T10): questo file non dovrà cambiare.
 
     Operazione UML     Funzione in questo file
     submitInput        dashboard(), ramo POST
@@ -27,7 +28,9 @@ from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
 from backend.config import MB, get_settings
+from backend.orchestrator.models import CapacityExceeded
 from backend.web.auth import crea_auth_manager
+from backend.web.scan_manager import ScanManager
 
 # --- CONFIGURAZIONE ---
 # Percorsi assoluti: i template si trovano da qualunque cartella parta il server.
@@ -42,6 +45,7 @@ MARGINE_FORM_BYTES = 1 * MB
 # un valore scritto anche qui, prima o poi, sarebbe diverso dall'originale.
 settings = get_settings()
 auth_manager = crea_auth_manager()
+scan_manager = ScanManager(settings)
 
 app = Flask(
     __name__,
@@ -66,18 +70,16 @@ def utente_corrente():
     return auth_manager.get_user(request.cookies.get(COOKIE_SESSIONE))
 
 
-def mostra_dashboard(user, error=None, success=None, report=None, telemetry=None):
-    """Unico punto in cui si prepara la dashboard: ogni esito passa da qui.
+def mostra_dashboard(user, error=None):
+    """Unico punto in cui si prepara la dashboard: ogni errore passa da qui.
 
-    Finché report e telemetry sono None, le due card mostrano un messaggio di attesa.
+    Così le scansioni recenti restano visibili anche quando un upload viene rifiutato.
     """
     return render_template(
         "dashboard.html",
         username=user.username,
         error=error,
-        success=success,
-        report=report,
-        telemetry=telemetry,
+        recent_scans=scan_manager.elenco_utente(user.user_id),
         file_max=in_mb(settings.file_max_bytes),
         dump_max=in_mb(settings.dump_max_bytes),
     )
@@ -122,7 +124,8 @@ def controlla_upload(campione: FileStorage | None, dump: FileStorage | None) -> 
     return None
 
 
-def salva_upload(upload: FileStorage, cartella: Path, nome_di_riserva: str) -> None:
+def salva_upload(upload: FileStorage, cartella: Path, nome_di_riserva: str) -> Path:
+    """Salva il file nella cartella e restituisce il percorso, che serve alla scansione."""
     # Contromisura al path traversal: il nome arriva dall'utente, e "../../app.py"
     # potrebbe uscire dalla cartella e sovrascrivere i nostri file.
     nome = secure_filename(upload.filename)
@@ -131,7 +134,39 @@ def salva_upload(upload: FileStorage, cartella: Path, nome_di_riserva: str) -> N
     if not nome or Path(nome).suffix != Path(upload.filename.strip()).suffix:
         nome = nome_di_riserva
     cartella.mkdir(parents=True)
-    upload.save(cartella / nome)
+    percorso = cartella / nome
+    upload.save(percorso)
+    return percorso
+
+
+def nome_di_scansione(nome: str) -> bool:
+    """Dice se il nome è un UUID scritto come quelli creati da dashboard()."""
+    try:
+        return str(uuid.UUID(nome)) == nome
+    except ValueError:
+        return False
+
+
+def elimina_cartelle_residue() -> None:
+    """Elimina i file rimasti da scansioni interrotte dallo spegnimento del server (RF-20).
+
+    Di norma li elimina ScanManager a fine scansione, ma se il server si ferma prima il suo
+    thread muore senza poterlo fare. All'avvio nessuna scansione è in corso, quindi ogni
+    cartella trovata è un residuo.
+    """
+    work_dir = Path(settings.work_dir)
+    if not work_dir.is_dir():
+        return  # Primo avvio: la cartella nasce con la prima scansione.
+    for cartella in work_dir.iterdir():
+        # Si toccano solo le cartelle create da noi: se TWINSHELL_WORK_DIR indicasse per
+        # errore una cartella personale, svuotarla tutta cancellerebbe i file dell'utente.
+        if not (cartella.is_dir() and nome_di_scansione(cartella.name)):
+            continue
+        shutil.rmtree(cartella, ignore_errors=True)
+        if cartella.exists():
+            app.logger.warning("Residuo non eliminato del tutto: %s", cartella)
+        else:
+            app.logger.warning("Eliminato il residuo di una scansione interrotta: %s", cartella)
 
 
 # --- ROTTE ---
@@ -205,12 +240,13 @@ def dashboard():
     # Una cartella UUID per scansione: con più scansioni insieme (RNF-05) due file omonimi non
     # si sovrascrivono, e per la pulizia (RF-20) basta eliminare una sola cartella.
     cartella_scansione = Path(settings.work_dir) / str(uuid.uuid4())
+    file_path = dump_path = None
     try:
         # Sottocartelle separate, perché i due file potrebbero avere lo stesso nome.
         if campione:
-            salva_upload(campione, cartella_scansione / "file", "file_sospetto")
+            file_path = salva_upload(campione, cartella_scansione / "file", "file_sospetto")
         if dump:
-            salva_upload(dump, cartella_scansione / "dump", "dump.sql")
+            dump_path = salva_upload(dump, cartella_scansione / "dump", "dump.sql")
     except OSError:
         # Per esempio disco pieno, permessi mancanti o blocco dell'antivirus. Il dettaglio
         # va nel log e non nella pagina, perché rivelerebbe i percorsi del server.
@@ -219,15 +255,34 @@ def dashboard():
         errore = "Non è stato possibile salvare i file sul server. Riprova."
         return mostra_dashboard(user, error=errore), 500
 
-    # TODO(T10): integrazione orchestratore/scanner/risk
-    # Da qui la scansione potrà partire usando i file dentro cartella_scansione.
-    # I risultati andranno passati a mostra_dashboard() con questa forma:
-    #   report    = {"score": 72, "level": "Alto", "threats": ["...", "..."]}
-    #   telemetry = {"cpu_percent": 12.5, "ram_percent": 40.0, "logs": ["...", "..."]}
-    # A fine scansione cartella_scansione va eliminata (RF-20).
+    nomi = [f.filename for f in (campione, dump) if f]
+    try:
+        record = scan_manager.avvia_scansione(
+            user.user_id, cartella_scansione, file_path, dump_path, nomi
+        )
+    except CapacityExceeded as exc:
+        # RNF-05: la scansione non è partita, quindi la pulizia (RF-20) tocca a noi. Negli
+        # altri casi la cartella la elimina ScanManager a fine scansione.
+        shutil.rmtree(cartella_scansione, ignore_errors=True)
+        return mostra_dashboard(user, error=exc.user_message), 429
 
-    ricevuti = [f.filename for f in (campione, dump) if f]
-    return mostra_dashboard(user, success=f"File acquisiti: {', '.join(ricevuti)}.")
+    # Post/Redirect/Get: il browser passa a una pagina GET, che può aggiornarsi da sola senza
+    # inviare di nuovo i file e avviare una seconda scansione.
+    return redirect(url_for("pagina_scansione", scan_id=record.scan_id))
+
+
+@app.get("/scan/<scan_id>")
+def pagina_scansione(scan_id):
+    user = utente_corrente()
+    if user is None:
+        return redirect(url_for("login"))
+
+    # RF-01: conoscere l'indirizzo non basta, la scansione deve essere di questo utente.
+    record = scan_manager.ottieni(scan_id, user.user_id)
+    if record is None:
+        errore = "Scansione non trovata. Avviane una nuova o aprine una dall'elenco."
+        return mostra_dashboard(user, error=errore), 404
+    return render_template("scan.html", username=user.username, scan=record.snapshot())
 
 
 # --- GESTIONE ERRORI E SICUREZZA ---
@@ -260,6 +315,9 @@ def intestazioni_di_sicurezza(risposta):
 
 # --- AVVIO DEL SERVER ---
 if __name__ == "__main__":
+    # Qui e non all'inizio del file: importare app.py, per esempio in un test, non deve
+    # cancellare nulla.
+    elimina_cartelle_residue()
     # 127.0.0.1: il server risponde solo a questo computer, non al resto della rete.
     # Il debug è spento di norma: la sua console permette di eseguire codice sul server.
     # Per attivarlo mentre si sviluppa: TWINSHELL_DEBUG=1
