@@ -28,9 +28,9 @@ from pathlib import Path
 import docker
 from docker.errors import APIError, ImageNotFound, NotFound
 
-from config import Settings
-from orchestrator import policies
-from orchestrator.models import (
+from backend.config import Settings
+from backend.orchestrator import policies
+from backend.orchestrator.models import (
     DatabaseConnection,
     Environment,
     EnvironmentCrashed,
@@ -38,7 +38,7 @@ from orchestrator.models import (
     OrchestratorError,
     ScanTimeout,
 )
-from orchestrator.telemetry import EnvironmentMonitor, TelemetrySink
+from backend.orchestrator.telemetry import EnvironmentMonitor, TelemetrySink
 
 log = logging.getLogger(__name__)
 
