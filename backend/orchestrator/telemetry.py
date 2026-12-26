@@ -25,8 +25,8 @@ import time
 from datetime import datetime
 from typing import Protocol  #per definire un contratto (interfaccia)
 
-from config import Settings #soglia 90%, intervallo 1 s, limite 1 vCPU
-from orchestrator.models import DetectedEvent, EnvironmentKind, Environment, EventKind, LogLine, TelemetrySample
+from backend.config import Settings #soglia 90%, intervallo 1 s, limite 1 vCPU
+from backend.orchestrator.models import DetectedEvent, EnvironmentKind, Environment, EventKind, LogLine, TelemetrySample
 
 log = logging.getLogger(__name__)
 

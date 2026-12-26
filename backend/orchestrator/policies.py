@@ -9,8 +9,8 @@
 #--------------------------------------------------------------------------------------------
 #BLOCCO 1: import vari e definizione etichette Docker su linguaggio Python
 from __future__ import annotations
-from config import Settings    #sfrutto la classe Settings di config.py per leggere i valori di configurazione
-from orchestrator.models import EnvironmentKind  #Serve per scrivere nelle etichette se il container è una FILE_SANDBOX o una DB_REPLICA
+from backend.config import Settings    #sfrutto la classe Settings di config.py per leggere i valori di configurazione
+from backend.orchestrator.models import EnvironmentKind  #Serve per scrivere nelle etichette se il container è una FILE_SANDBOX o una DB_REPLICA
 
 #Etichette Docker (coppie nome-valore che servono solamente a noi per identificare i container)
 LABEL_MANAGED = "twinshell.managed"   #"l'ha creato TwinShell"
