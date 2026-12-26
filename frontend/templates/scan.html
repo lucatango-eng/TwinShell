@@ -1,0 +1,134 @@
+{# Pagina di una scansione: stato, esito (RF-18) e telemetria in sola lettura.
+   Il backend passa solo "scan", il dizionario creato da ScanRecord.snapshot().
+   L'escape automatico di {{ ... }} rende innocui nomi di file e log scritti da un malware
+   (contromisura XSS). #}
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {# RNF-07: il browser ricarica la pagina ogni 2 secondi senza JavaScript. A scansione finita
+       il tag non c'è più, quindi gli aggiornamenti si fermano da soli. #}
+    {% if scan.is_active %}
+    <meta http-equiv="refresh" content="2">
+    {% endif %}
+    <title>Scansione {{ scan.status_label | lower }} - TwinShell</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo_twinshell_crop.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-brand">
+            {# alt vuoto voluto: il nome è scritto accanto, e uno screen reader lo leggerebbe due volte. #}
+            <img class="topbar-logo" src="{{ url_for('static', filename='logo_twinshell_crop.svg') }}"
+                 alt="" width="742" height="262">
+            <span class="brand">TwinShell</span>
+        </div>
+        <div class="topbar-user">
+            <span>{{ username }}</span>
+            {# È un form e non un link perché /logout accetta solo POST. #}
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button type="submit" class="button button-small">Esci</button>
+            </form>
+        </div>
+    </header>
+
+    <main class="page">
+        {# TEMPORANEO: sparisce da solo quando in T10 MODALITA_SIMULATA diventa False.
+           Lo <span> serve perché .alert è un contenitore flex: senza, il testo prima e dopo
+           <code> verrebbe diviso in colonne separate. #}
+        {% if scan.is_simulated %}
+        <p class="alert alert-info">
+            <span>Modalità di test (stub in <code>backend/web/scan_runner.py</code>): i dati mostrati
+            sono simulati in attesa dell'integrazione con Docker e SQLi (T10).</span>
+        </p>
+        {% endif %}
+
+        {% if scan.error_message %}
+        <p class="alert alert-error" role="alert">{{ scan.error_message }}</p>
+        {% endif %}
+
+        <section class="panel">
+            <h1>Scansione</h1>
+            <p><span class="badge badge-{{ scan.status }}">{{ scan.status_label }}</span></p>
+            <p class="scan-files">
+                <strong>{{ scan.filenames | join(', ') }}</strong><br>
+                <span class="hint">Avviata il {{ scan.started_at }}</span>
+            </p>
+            {% if scan.is_active %}
+            <p class="hint">La pagina si aggiorna da sola ogni 2 secondi.</p>
+            {% endif %}
+            <a class="button" href="{{ url_for('dashboard') }}">Nuova scansione</a>
+        </section>
+
+        <div class="results-grid">
+            <section class="panel">
+                <h2>Esito della valutazione</h2>
+                {% if scan.report is not none %}
+                    {# RF-18: la fascia la decide il backend, qui si sceglie solo il colore. #}
+                    {% set classi = {'Basso': 'risk-low', 'Medio': 'risk-medium', 'Alto': 'risk-high'} %}
+                    <div class="verdict {{ classi.get(scan.report.level, '') }}">
+                        {# Il colore da solo non basta a chi è daltonico o usa uno screen reader:
+                           la fascia è sempre scritta anche a parole. #}
+                        <div class="traffic-light" aria-hidden="true">
+                            <span class="light light-high"></span>
+                            <span class="light light-medium"></span>
+                            <span class="light light-low"></span>
+                        </div>
+                        <div>
+                            <p class="verdict-level">Rischio {{ scan.report.level | lower }}</p>
+                            <p>Punteggio: <strong>{{ scan.report.score }}</strong> su 100</p>
+                        </div>
+                    </div>
+
+                    <h3>Minacce confermate</h3>
+                    {% if scan.report.threats %}
+                    <ul class="threats">
+                        {% for threat in scan.report.threats %}
+                        <li>{{ threat }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p>Nessuna minaccia confermata.</p>
+                    {% endif %}
+                {% elif scan.is_active %}
+                    <p class="empty">Il risultato comparirà qui al termine della scansione.</p>
+                {% else %}
+                    {# Senza verdetto non si deve far credere che i file siano sicuri. #}
+                    <p class="empty">Nessun esito: la scansione non è stata completata, quindi non sappiamo se i file sono sicuri.</p>
+                {% endif %}
+            </section>
+
+            <section class="panel">
+                {# Solo lettura: nessun comando da qui può raggiungere l'ambiente isolato. #}
+                <h2>Monitoraggio in tempo reale</h2>
+                {% if scan.cpu_percent is not none %}
+                    {% if not scan.is_active %}
+                    <p class="hint">Scansione terminata: questi sono gli ultimi dati ricevuti.</p>
+                    {% endif %}
+                    {# <meter> disegna la barra senza stili in linea, che la CSP bloccherebbe. #}
+                    <div class="metric">
+                        <span id="cpu_label">CPU</span>
+                        <meter min="0" max="100" value="{{ scan.cpu_percent }}" aria-labelledby="cpu_label"></meter>
+                        <strong>{{ scan.cpu_percent }}%</strong>
+                    </div>
+                    <div class="metric">
+                        <span id="ram_label">RAM</span>
+                        <meter min="0" max="100" value="{{ scan.ram_percent }}" aria-labelledby="ram_label"></meter>
+                        <strong>{{ scan.ram_percent }}%</strong>
+                    </div>
+                {% else %}
+                    <p class="empty">Nessun dato su CPU e RAM ricevuto finora.</p>
+                {% endif %}
+
+                {% if scan.logs %}
+                    {# Righe nuove in alto: a ogni aggiornamento il riquadro torna all'inizio, e
+                       senza JavaScript non si può farlo scorrere fino in fondo. #}
+                    <h3>Ultime righe di log (le più recenti in alto)</h3>
+                    <pre class="log" tabindex="0">{{ scan.logs | reverse | join('\n') }}</pre>
+                {% endif %}
+            </section>
+        </div>
+    </main>
+</body>
+</html>

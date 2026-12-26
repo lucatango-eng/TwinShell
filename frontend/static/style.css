@@ -230,9 +230,15 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
 
 .button-wide { width: 100%; }
 
+/* Link con l'aspetto di un pulsante, per esempio "Nuova scansione" */
+a.button {
+    display: inline-block;
+    text-decoration: none;
+}
+
 /* --- AVVISI ---
-   Verde e rosso non compaiono in nessun altro elemento dell'interfaccia. Il simbolo iniziale
-   distingue errore e successo anche per chi non vede bene i colori. */
+   Fuori dagli avvisi, il rosso compare solo nel badge di una scansione interrotta e il verde
+   solo nel semaforo. Il simbolo iniziale distingue errore e successo anche per chi non vede bene i colori. */
 .alert {
     display: flex;
     gap: 0.6rem;
@@ -263,6 +269,79 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
 .alert-success::before {
     content: "✓";
     font-weight: 700;
+}
+
+/* Avviso neutro, per la modalità simulata: ottanio perché non è né un errore né un successo */
+.alert-info {
+    background: var(--teal-soft);
+    border-color: var(--teal);
+    color: var(--teal-dark);
+}
+
+.alert-info::before {
+    content: "i";
+    font-weight: 700;
+}
+
+/* --- STATO DELLE SCANSIONI ---
+   "Completata" non è verde: una scansione può finire bene e trovare un rischio alto. */
+.badge {
+    display: inline-block;
+    padding: 0.1rem 0.65rem;
+    background: var(--page);  /* Aspetto di base, usato da "In attesa" */
+    border: 1px solid var(--control);
+    border-radius: 1rem;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge-running {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #ffffff;
+}
+
+.badge-completed {
+    background: var(--teal-soft);
+    border-color: var(--teal-line);
+    color: var(--teal-dark);
+}
+
+.badge-failed,
+.badge-timed_out {
+    background: #fdebe9;
+    border-color: var(--high);
+    color: #7d1c17;
+}
+
+/* --- SCANSIONI RECENTI --- */
+.recent-scans { margin-top: 1.5rem; }
+
+.scan-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.scan-list li {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--line);
+}
+
+.scan-files {
+    flex: 1;                 /* Occupa lo spazio libero e spinge "Apri" a destra */
+    min-width: 0;
+    overflow-wrap: anywhere; /* I nomi dei file possono essere molto lunghi */
+}
+
+.scan-list a {
+    color: var(--teal);
+    font-weight: 600;
 }
 
 /* --- ESITO: SEMAFORO (RF-18) --- */
@@ -341,6 +420,9 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
     border: 1px solid var(--teal-line);
     border-radius: var(--radius);
     font: 0.875rem/1.5 Consolas, monospace;
+    /* Le righe lunghe vanno a capo: lo scorrimento laterale si azzererebbe a ogni aggiornamento */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .empty {
