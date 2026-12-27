@@ -27,6 +27,7 @@ class EventKind(str, Enum):   #quali eventi sospetti rileva l'orchestratore dura
 
     UNEXPECTED_PROCESS = "Avvio di processi non attesi"          # RF-14
     LOG_RESOURCE_ANOMALY = "Anomalia di log o risorse"           # RF-15
+    ACTIVE_CONTENT = "Contenuto attivo nel documento"            # PDF e Office
 
 
 #------------------------------------------------------------------------------------------
