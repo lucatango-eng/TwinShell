@@ -25,8 +25,8 @@ import time
 from datetime import datetime
 from typing import Protocol  #per definire un contratto (interfaccia)
 
-from config import Settings #soglia 90%, intervallo 1 s, limite 1 vCPU
-from orchestrator.models import DetectedEvent, EnvironmentKind, Environment, EventKind, LogLine, TelemetrySample
+from backend.config import Settings #soglia 90%, intervallo 1 s, limite 1 vCPU
+from backend.orchestrator.models import DetectedEvent, EnvironmentKind, Environment, EventKind, LogLine, TelemetrySample
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +43,9 @@ CRITICAL_LOG_PATTERN = re.compile(    #trasforma il testo della regex in un ogge
 )
 # Processi della catena di avvio della sandbox: tutto il resto è "non atteso" (RF-14)
 EXPECTED_PROCESS_MARKERS = ("/opt/runner/", "/sandbox/sample")  #runner e sample (file analizzato) sono i due processi principali della sandbox, tutto il resto è sospetto (non atteso)
+
+# Inizio delle righe con cui il runner segnala un documento sospetto (documenti.py)
+ACTIVE_CONTENT_PREFIX = "[twinshell] SOSPETTO: "
 
 #---------------------------------------------------------------------\
 #BLOCCO 3: DEFINIZIONE SINK
@@ -164,9 +167,13 @@ class EnvironmentMonitor:
         elif sample.memory_percent > threshold:
             self._report_anomaly(f"Memoria al {sample.memory_percent:.0f}% del limite (soglia {threshold:.0f}%)")
 
-    def check_log(self, line: LogLine) -> None: 
+    def check_log(self, line: LogLine) -> None:
+        if line.text.startswith(ACTIVE_CONTENT_PREFIX):
+            detail = line.text.removeprefix(ACTIVE_CONTENT_PREFIX)[:200]
+            self._sink.add_event(DetectedEvent(EventKind.ACTIVE_CONTENT, self.area, detail))
+            return
         if CRITICAL_LOG_PATTERN.search(line.text):
-            self._report_anomaly(f"Errore critico nei log: {line.text[:200]}")  #200 caratteri bastano per capire di che errore si tratta
+            self._report_anomaly(f"Errore critico nei log: {line.text[:200]}")
 
     def check_processes(self, commands: list[str]) -> None:  #Riceve la lista dei comandi in esecuzione nel container (dal thread del blocco 11) e li controlla uno per uno
         for cmd in commands:
