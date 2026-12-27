@@ -20,7 +20,7 @@ Come si usa questo file:
 
 | T5 | Motore SQLi su replica simulata (RF-09..11) | 12 | 1 | 12 | T1 | da assegnare | da fare | |
 
-| T6 | Algoritmo di rischio (RF-17..19) | 8 | 1 | 8 | T1 | da assegnare | da fare | |
+| T6 | Algoritmo di rischio (RF-17..19) | 8 | 1 | 8 | T1 | Pasquale Caldarazzo | in corso | feat/risk-algorithm |
 
 | T7 | Telemetria e rilevamento minacce (RF-13..16) | 10 | 1 | 10 | T3 | da assegnare | da fare | |
 
