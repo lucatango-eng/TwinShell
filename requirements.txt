@@ -1,0 +1,15 @@
+# Dipendenze Python del backend di TwinShell.
+#
+# Questo file non esisteva nel progetto: lo aggiungo perche' il motore SQL injection
+# (backend/sqli) importa psycopg2. Per non lasciare le dipendenze sparse, ho elencato
+# anche le altre librerie di terze parti gia' usate nel codice, cosi' chi clona il
+# progetto puo' installarle tutte con:
+#
+#     pip install -r requirements.txt
+#
+# Versioni non fissate: per un prototipo universitario basta l'ultima compatibile.
+
+Flask            # web app                          (backend/web/app.py)
+Werkzeug         # hashing password e utility web   (dipendenza di Flask, importata in web/auth.py)
+docker           # SDK Docker dell'orchestratore    (backend/orchestrator)
+psycopg2-binary  # driver PostgreSQL del motore SQLi (backend/sqli) -- AGGIUNTO CON QUESTA PARTE
