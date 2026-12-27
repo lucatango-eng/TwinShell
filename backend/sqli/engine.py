@@ -81,3 +81,12 @@ def _quote_ident(name: str) -> str:
     """Racchiude un identificatore tra doppi apici (lo prendiamo dal catalogo, ma lo citiamo comunque)."""
     return '"' + name.replace('"', '""') + '"'
 
+#----------------------------------------------------------------------
+#BLOCCO 2: ESITO DI UNA SINGOLA ESECUZIONE
+@dataclass(frozen=True)
+class QueryOutcome:
+    ok: bool            # True se la query e' andata a buon fine, False se ha dato errore
+    rows: int | None    # numero di righe restituite (None se la query non restituisce righe)
+    elapsed: float      # secondi impiegati
+    error: str | None   # nome dell'errore del database, se c'e' stato
+
