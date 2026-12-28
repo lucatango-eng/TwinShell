@@ -375,6 +375,11 @@ class DockerOrchestrator:
         # 4. È terminato: era previsto?
         if status == "exited":
             code = state.get("ExitCode")
+            if code == 3 and env.kind is EnvironmentKind.FILE_SANDBOX:  # file non analizzato
+                raise EnvironmentCrashed(
+                    f"file non analizzabile in {env.name}",
+                    user_message="Questo file non può essere analizzato: non sappiamo se è sicuro.",
+                )
             # 0 = fine normale; 137/143 = fermato da noi (SIGKILL/SIGTERM)
             if exit_is_failure or code not in (0, 137, 143):
                 raise EnvironmentCrashed(f"ambiente {env.name} terminato con codice {code}")
