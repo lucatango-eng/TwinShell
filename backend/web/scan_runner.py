@@ -35,6 +35,7 @@ from backend.orchestrator.models import (
     OrchestratorError,
 )
 from backend.orchestrator.orchestrator import DockerOrchestrator, ScanSession
+from backend.risk.evaluator import valuta_rischio
 from backend.sqli.engine import SqlInjectionEngine
 from backend.sqli.history import AttackHistory
 
@@ -157,7 +158,7 @@ def esegui_scansione(
         raise OrchestratorError(str(exc), user_message=MSG_ERRORE_DOCKER) from exc
 
     # Fuori dal "with" i monitor sono fermi: l'elenco degli eventi è definitivo.
-    return _componi_verdetto(record.eventi_rilevati())
+    return valuta_rischio(record.eventi_rilevati())
 
 
 # =====================================================================
