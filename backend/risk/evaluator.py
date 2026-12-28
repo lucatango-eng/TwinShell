@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 
+from backend.orchestrator.models import AttackFamily, EventKind
+
 
 #BLOCCO 1: FORMULA DEL PUNTEGGIO (RF-17)
 def calcola_punteggio(pesi: list[int]) -> int:
@@ -26,3 +28,20 @@ def calcola_fascia(punteggio: int) -> str:
     if punteggio >= 40:
         return "Medio"
     return "Basso"
+
+
+#BLOCCO 3: PESI DEGLI EVENTI (Tabella 8 del documento)
+PESI_FILE = {
+    EventKind.UNEXPECTED_PROCESS: 7,    #tipico di un malware
+    EventKind.ACTIVE_CONTENT: 6,        #non è nella Tabella 8: provvisorio, da confermare col gruppo
+    EventKind.LOG_RESOURCE_ANOMALY: 3,  #segnale non confermato
+}
+
+PESI_DATABASE = {
+    AttackFamily.STACKED_QUERIES: 10,  #esegue istruzioni arbitrarie
+    AttackFamily.UNION_BASED: 8,       #estrae i dati direttamente
+    AttackFamily.ERROR_BASED: 8,       #estrae i dati direttamente
+    AttackFamily.INLINE_QUERIES: 7,    #legge o manipola con una sotto-query
+    AttackFamily.BOOLEAN_BLIND: 6,     #richiede molte query
+    AttackFamily.TIME_BLIND: 5,        #molto lenta
+}
