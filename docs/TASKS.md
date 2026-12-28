@@ -21,8 +21,7 @@ Come si usa questo file:
 
 | T5 | Motore SQLi su replica simulata (RF-09..11) | 12 | 1 | 12 | T1 | Jacopo Maggiulli | fatto | feat/sqli-engine |
 
-| T6 | Algoritmo di rischio (RF-17..19) | 8 | 1 | 8 | T1 | Pasquale Caldarazzo | in corso | feat/risk-algorithm |
-
+| T6 | Algoritmo di rischio (RF-17..19) | 8 | 1 | 8 | T1 | Pasquale Caldarazzo | in revisione | feat/risk-algorithm |
 | T7 | Telemetria e rilevamento minacce (RF-13..16) | 10 | 1 | 10 | T3 | Davide Paciolla | fatto | feature/orchestratore-telemetry |
 
 | T8 | Frontend e dashboard | 12 | 1 | 12 | T2 | Luca Vincenzo Tango | in revisione | feat/auth-frontend |
