@@ -5,7 +5,8 @@
 #dall'esterno con "docker stop".#
 
 #Codici di uscita: 0 = analisi regolare, qualunque sia l'esito del file;
-#diverso da 0 = guasto dell'ambiente (RF-22).
+#3 = il file non è stato analizzato (formato non supportato o danneggiato);
+#gli altri = guasto dell'ambiente (RF-22).
 
 #run.py è il "portiere": guarda che tipo di file è arrivato e decide a chi mandarlo.
 
@@ -59,7 +60,7 @@ def main() -> int:
     comando = scegli_comando(os.environ.get("SAMPLE_EXT", ""))
     if comando is None:
         scrivi("formato non analizzabile")
-        return 0
+        return 3
 
     scrivi(f"avvio analisi (max {secondi:.0f} s)")
     try:
@@ -70,11 +71,13 @@ def main() -> int:
         # Programma danneggiato o per un altro processore: è un problema del file,
         # non un guasto della sandbox.
         scrivi(f"il file non può essere avviato: {errore.strerror}")
-        return 0
+        return 3
 
     try:
         codice = processo.wait(timeout=secondi)
         scrivi(f"analisi terminata con codice {codice}")
+        if CONTROLLO_DOCUMENTI in comando and codice == 3:
+            return 3
     except subprocess.TimeoutExpired:
         os.killpg(processo.pid, signal.SIGKILL)
         processo.wait()

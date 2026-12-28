@@ -185,11 +185,11 @@ def main(percorso: str) -> int:
     except Exception as errore:
         # Un documento rovinato, anche apposta, non deve sembrare un guasto della sandbox.
         scrivi(f"NOTA: documento danneggiato, controllo non completato ({type(errore).__name__})")
-        return 0
+        return 3
 
     if risultato is None:
         scrivi("formato non analizzabile")
-        return 0
+        return 3
     sospetti, note = risultato
     for testo in sospetti:
         scrivi(f"SOSPETTO: {testo}")

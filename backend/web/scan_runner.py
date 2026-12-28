@@ -16,7 +16,6 @@ passi, ma il lavoro lo fanno gli altri.
 from __future__ import annotations
 
 import logging
-import math
 import threading
 import time
 from pathlib import Path
@@ -27,14 +26,12 @@ from requests.exceptions import RequestException
 
 from backend.config import Settings
 from backend.orchestrator.models import (
-    AttackFamily,
-    DetectedEvent,
     EnvironmentKind,
-    EventKind,
     LogLine,
     OrchestratorError,
 )
 from backend.orchestrator.orchestrator import DockerOrchestrator, ScanSession
+from backend.risk.evaluator import valuta_rischio
 from backend.sqli.engine import SqlInjectionEngine
 from backend.sqli.history import AttackHistory
 
@@ -57,24 +54,6 @@ MSG_ERRORE_DB_CONNESSIONE = (
     "Impossibile collegarsi alla replica del database per i test SQL injection. "
     "Verificare che la piattaforma sia avviata nell'ambiente Docker."
 )
-
-# TODO(T6/T10): sostituire con backend/risk/ (i pesi qui sono provvisori)
-# Peso w da 0 a 10: quanto è grave UN evento di quel tipo.
-PESI_PROVVISORI = {
-    EventKind.LOG_RESOURCE_ANOMALY: 3,
-    EventKind.UNEXPECTED_PROCESS: 5,
-    EventKind.ACTIVE_CONTENT: 6,
-}
-
-# Pesi provvisori dalla Tabella 8 per le 6 famiglie SQLi (da spostare in backend/risk/ in T6).
-PESI_SQLI_PROVVISORI = {
-    AttackFamily.STACKED_QUERIES: 10,
-    AttackFamily.UNION_BASED: 8,
-    AttackFamily.ERROR_BASED: 8,
-    AttackFamily.INLINE_QUERIES: 7,
-    AttackFamily.BOOLEAN_BLIND: 6,
-    AttackFamily.TIME_BLIND: 5,
-}
 
 # Tempo lasciato ai monitor per consegnare le ultime righe di log (vedi blocco 4).
 ATTESA_ULTIMI_LOG = 1.0
@@ -157,7 +136,7 @@ def esegui_scansione(
         raise OrchestratorError(str(exc), user_message=MSG_ERRORE_DOCKER) from exc
 
     # Fuori dal "with" i monitor sono fermi: l'elenco degli eventi è definitivo.
-    return _componi_verdetto(record.eventi_rilevati())
+    return valuta_rischio(record.eventi_rilevati())
 
 
 # =====================================================================
@@ -232,41 +211,7 @@ def _analizza_dump(session: ScanSession, record, dump_path: Path) -> None:
 
 
 # =====================================================================
-# BLOCCO 6 - VERDETTO PROVVISORIO SUGLI EVENTI REALI (RF-18)
-# =====================================================================
-# TODO(T6/T10): sostituire con backend/risk/, mantenendo le chiavi del dizionario.
-def _peso_evento(evento: DetectedEvent) -> int:
-    if evento.kind == EventKind.SQL_INJECTION:
-        return PESI_SQLI_PROVVISORI.get(evento.family, 6)
-    return PESI_PROVVISORI.get(evento.kind, 5)
-
-
-def _componi_verdetto(eventi: list[DetectedEvent]) -> dict:
-    """Trasforma gli eventi di sandbox e SQLi nel dizionario mostrato dalla pagina web."""
-    punteggio = calcola_punteggio([_peso_evento(evento) for evento in eventi])
-    return {
-        "score": punteggio,
-        "level": calcola_fascia(punteggio),
-        "threats": [f"{e.kind.value} ({e.area}): {e.detail}" for e in eventi],
-    }
-
-
-def calcola_punteggio(pesi: list[int]) -> int:
-    """Formula del progetto: R = round(100 * (1 - prod(1 - w/10)))."""
-    return round(100 * (1 - math.prod(1 - w / 10 for w in pesi)))
-
-
-def calcola_fascia(punteggio: int) -> str:
-    """RF-18: Basso 0-39, Medio 40-69, Alto 70-100."""
-    if punteggio >= 70:
-        return "Alto"
-    if punteggio >= 40:
-        return "Medio"
-    return "Basso"
-
-
-# =====================================================================
-# BLOCCO 7 - FUNZIONE DI SUPPORTO
+# BLOCCO 6 - FUNZIONE DI SUPPORTO
 # =====================================================================
 def _scrivi_log(record, ambiente: EnvironmentKind, testo: str) -> None:
     """Aggiunge una riga ai log della pagina, con lo stesso prefisso usato da run.py."""
