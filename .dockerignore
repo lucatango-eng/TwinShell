@@ -1,0 +1,8 @@
+.git
+.vscode
+backend/venv
+**/__pycache__
+*.pyc
+docs
+tests
+sandbox

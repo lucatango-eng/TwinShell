@@ -1,0 +1,19 @@
+services:
+  twinshell:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: twinshell-backend
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      - TWINSHELL_HOST=0.0.0.0
+      - TWINSHELL_SELF_CONTAINER=twinshell-backend
+      - TWINSHELL_WORK_DIR=/tmp/twinshell
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - twinshell_data:/tmp/twinshell
+    restart: unless-stopped
+
+volumes:
+  twinshell_data:
