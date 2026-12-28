@@ -18,7 +18,7 @@ Come si usa questo file:
 
 | T4 | Replica del database dal dump (RF-08) | 6 | 1 | 6 | T3 | da assegnare | da fare | |
 
-| T5 | Motore SQLi su replica simulata (RF-09..11) | 12 | 1 | 12 | T1 | da assegnare | da fare | |
+| T5 | Motore SQLi su replica simulata (RF-09..11) | 12 | 1 | 12 | T1 | Jacopo Maggiulli | in corso | feat/sqli-engine |
 
 | T6 | Algoritmo di rischio (RF-17..19) | 8 | 1 | 8 | T1 | da assegnare | da fare | |
 
@@ -26,7 +26,7 @@ Come si usa questo file:
 
 | T8 | Frontend e dashboard | 12 | 1 | 12 | T2 | Luca Vincenzo Tango | in revisione (da controllare i commenti al codice prima di impostare lo stato su "fatto") | feat/auth-frontend |
 
-| T9 | SQLi sulla replica isolata e prioritizzazione (RF-09..12) | 8 | 2 | 4 | T4, T5 | da assegnare | da fare | |
+| T9 | SQLi sulla replica isolata e prioritizzazione (RF-09..12) | 8 | 2 | 4 | T4, T5 | da assegnare | da fare (prioritizzazione RF-12 gia' pronta in T5; manca solo l'end-to-end sulla replica reale, dipende da T3/T4) | |
 
 | T10 | Integrazione dei componenti | 12 | 4 | 3 | T6, T7, T8, T9 | Luca Vincenzo Tango | in corso (lato web, telemetria live e stub T10 completati; manca aggancio a DockerOrchestrator, SQLi e Risk) | feat/web-orchestrator-integration |
 

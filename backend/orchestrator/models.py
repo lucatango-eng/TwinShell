@@ -27,8 +27,21 @@ class EventKind(str, Enum):   #quali eventi sospetti rileva l'orchestratore dura
 
     UNEXPECTED_PROCESS = "Avvio di processi non attesi"          # RF-14
     LOG_RESOURCE_ANOMALY = "Anomalia di log o risorse"           # RF-15
-    ACTIVE_CONTENT = "Contenuto attivo nel documento"            # PDF e Office
+    SQL_INJECTION = "Vulnerabilità SQL injection confermata"     # RF-09, RF-10
+    ACTIVE_CONTENT = "Contenuto attivo nel documento"    
 
+
+class AttackFamily(str, Enum):
+    """Le sei famiglie di SQL injection provate dal motore (RF-09).
+
+    L'ordine è quello di partenza quando lo storico è vuoto (RF-12)."""
+
+    STACKED_QUERIES = "stacked_queries"
+    UNION_BASED = "union_based"
+    ERROR_BASED = "error_based"
+    INLINE_QUERIES = "inline_queries"
+    BOOLEAN_BLIND = "boolean_blind"
+    TIME_BLIND = "time_blind"
 
 #------------------------------------------------------------------------------------------
 #BLOCCO 3: Definizione di classi dataclass per rappresentare un ambiente isolato ed effimero e i dati di connessione al database.
@@ -100,6 +113,7 @@ class DetectedEvent:
     area: str  # "File" | "Database"
     detail: str
     timestamp: float = field(default_factory=time.time)
+    family: AttackFamily | None = None  # solo per gli eventi SQL injection (RF-09)
 
     def to_dict(self) -> dict:
         return {
@@ -108,6 +122,7 @@ class DetectedEvent:
             "area": self.area,
             "detail": self.detail,
             "timestamp": self.timestamp,
+            "family": self.family.value if self.family is not None else None,
         }
 
 #-------------------------------------------------------------------------------------
