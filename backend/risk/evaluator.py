@@ -65,3 +65,14 @@ def pesi_da_contare(eventi: list[DetectedEvent]) -> list[int]:
     if pesi_sqli:  #gli attacchi colpiscono la stessa query: conta solo il più grave
         pesi.append(max(pesi_sqli))
     return pesi
+
+
+#BLOCCO 5: VERDETTO FINALE (RF-17, RF-18, RF-19)
+def valuta_rischio(eventi: list[DetectedEvent]) -> dict:
+    """Trasforma gli eventi nel verdetto mostrato dalla pagina web."""
+    punteggio = calcola_punteggio(pesi_da_contare(eventi))
+    return {
+        "score": punteggio,
+        "level": calcola_fascia(punteggio),
+        "threats": [f"{e.kind.value} ({e.area}): {e.detail}" for e in eventi],
+    }
