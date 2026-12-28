@@ -16,3 +16,13 @@ def calcola_punteggio(pesi: list[int]) -> int:
     rischio = 100 * (1 - parte_sicura)
     #Decimal e ROUND_HALF_UP: round() di Python porterebbe 92.5 a 92 invece che a 93
     return int(rischio.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+#BLOCCO 2: FASCIA DI RISCHIO (RF-18)
+def calcola_fascia(punteggio: int) -> str:
+    """Basso da 0 a 39, Medio da 40 a 69, Alto da 70 a 100."""
+    if punteggio >= 70:
+        return "Alto"
+    if punteggio >= 40:
+        return "Medio"
+    return "Basso"
