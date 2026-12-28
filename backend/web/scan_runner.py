@@ -1,4 +1,4 @@
-"""Esecuzione reale di una scansione: collega la Web App ai container Docker.
+"""Esecuzione reale di una scansione: collega la Web App ai container Docker e al motore SQLi.
 
 L'unica funzione usata dal resto del progetto è esegui_scansione(), chiamata da
 scan_manager.py in un thread separato. Questo file è il "regista": decide l'ordine dei
@@ -6,6 +6,7 @@ passi, ma il lavoro lo fanno gli altri.
 
     orchestrator.py  crea, avvia, ferma ed elimina i container
     telemetry.py     legge CPU, RAM, log e processi e scrive gli eventi nel record
+    sqli/engine.py   esegue i 6 test di SQL injection sulla replica del database
     scan_manager.py  trasforma le eccezioni in uno stato e in un messaggio per l'utente
 """
 
@@ -20,11 +21,13 @@ import threading
 import time
 from pathlib import Path
 
+import psycopg2
 from docker.errors import APIError, DockerException
 from requests.exceptions import RequestException
 
 from backend.config import Settings
 from backend.orchestrator.models import (
+    AttackFamily,
     DetectedEvent,
     EnvironmentKind,
     EventKind,
@@ -32,6 +35,8 @@ from backend.orchestrator.models import (
     OrchestratorError,
 )
 from backend.orchestrator.orchestrator import DockerOrchestrator, ScanSession
+from backend.sqli.engine import SqlInjectionEngine
+from backend.sqli.history import AttackHistory
 
 log = logging.getLogger(__name__)
 
@@ -48,16 +53,27 @@ MSG_IMMAGINI_ASSENTI = (
     "Contattare l'amministratore del sistema."
 )
 MSG_ERRORE_DOCKER = "Si è verificato un problema con l'ambiente di analisi. Scansione interrotta."
+MSG_ERRORE_DB_CONNESSIONE = (
+    "Impossibile collegarsi alla replica del database per i test SQL injection. "
+    "Verificare che la piattaforma sia avviata nell'ambiente Docker."
+)
 
 # TODO(T6/T10): sostituire con backend/risk/ (i pesi qui sono provvisori)
 # Peso w da 0 a 10: quanto è grave UN evento di quel tipo.
 PESI_PROVVISORI = {
-    # Da solo porta a 30 (Basso): anche un file innocuo può usare molta CPU.
     EventKind.LOG_RESOURCE_ANOMALY: 3,
-    # Da solo porta a 50 (Medio): il file ha avviato un altro programma.
     EventKind.UNEXPECTED_PROCESS: 5,
-    # Da solo porta a 60 (Medio): macro o JavaScript sono sospetti, ma a volte legittimi.
     EventKind.ACTIVE_CONTENT: 6,
+}
+
+# Pesi provvisori dalla Tabella 8 per le 6 famiglie SQLi (da spostare in backend/risk/ in T6).
+PESI_SQLI_PROVVISORI = {
+    AttackFamily.STACKED_QUERIES: 10,
+    AttackFamily.UNION_BASED: 8,
+    AttackFamily.ERROR_BASED: 8,
+    AttackFamily.INLINE_QUERIES: 7,
+    AttackFamily.BOOLEAN_BLIND: 6,
+    AttackFamily.TIME_BLIND: 5,
 }
 
 # Tempo lasciato ai monitor per consegnare le ultime righe di log (vedi blocco 4).
@@ -65,35 +81,48 @@ ATTESA_ULTIMI_LOG = 1.0
 
 
 # =====================================================================
-# BLOCCO 2 - ORCHESTRATORE CONDIVISO, CREATO SOLO QUANDO SERVE
+# BLOCCO 2 - COMPONENTI CONDIVISI (ORCHESTRATORE E STORICO SQLi)
 # =====================================================================
-# Creato all'import, impedirebbe a Flask di partire quando Docker è spento.
 _orchestratore: DockerOrchestrator | None = None
-# Due scansioni possono partire insieme: senza Lock creerebbero due orchestratori.
 _lock_orchestratore = threading.Lock()
+
+# Un'unica istanza di AttackHistory per tutto il processo: il suo Lock interno garantisce
+# aggiornamenti atomici anche con più scansioni parallele (RF-11, RF-12, RNF-05).
+_storico_sqli: AttackHistory | None = None
+_lock_storico = threading.Lock()
 
 
 def _ottieni_orchestratore(settings: Settings) -> DockerOrchestrator:
-    """Restituisce l'unico orchestratore, creandolo alla prima scansione.
-
-    Viene conservato solo se ensure_images() riesce: se Docker è spento o manca
-    un'immagine, la scansione successiva riprova da capo senza riavviare Flask.
-    """
+    """Restituisce l'unico orchestratore, creandolo alla prima scansione."""
     global _orchestratore
     with _lock_orchestratore:
         if _orchestratore is None:
             try:
                 nuovo = DockerOrchestrator(settings)
+            except (DockerException, RequestException) as exc:
+                log.error("Docker non raggiungibile: %s", exc)
+                raise OrchestratorError(str(exc), user_message=MSG_DOCKER_SPENTO) from exc
+            _verifica_docker_attivo(nuovo)
+            try:
                 nuovo.ensure_images()
             except (OrchestratorError, APIError) as exc:
-                # Docker risponde, ma un'immagine manca o non si riesce a scaricare.
                 log.error("Immagini Docker non disponibili: %s", exc)
                 raise OrchestratorError(str(exc), user_message=MSG_IMMAGINI_ASSENTI) from exc
-            except DockerException as exc:
+            except (DockerException, RequestException) as exc:
                 log.error("Docker non raggiungibile: %s", exc)
                 raise OrchestratorError(str(exc), user_message=MSG_DOCKER_SPENTO) from exc
             _orchestratore = nuovo
         return _orchestratore
+
+
+def _ottieni_motore_sqli(settings: Settings) -> SqlInjectionEngine:
+    """Restituisce il motore SQLi collegato allo storico persistente condiviso."""
+    global _storico_sqli
+    with _lock_storico:
+        if _storico_sqli is None:
+            percorso_storico = Path(settings.work_dir) / "sqli_history.json"
+            _storico_sqli = AttackHistory(percorso_storico)
+    return SqlInjectionEngine(history=_storico_sqli)
 
 
 def _verifica_docker_attivo(orchestratore: DockerOrchestrator) -> None:
@@ -101,8 +130,6 @@ def _verifica_docker_attivo(orchestratore: DockerOrchestrator) -> None:
     try:
         orchestratore.client.ping()
     except Exception as exc:
-        # "except Exception" è voluto: a Docker spento il tipo di errore cambia tra Windows
-        # e Linux. Qui dentro c'è solo ping(), quindi non può nascondere altri problemi.
         log.error("Docker non risponde: %s", exc)
         raise OrchestratorError(str(exc), user_message=MSG_DOCKER_SPENTO) from exc
 
@@ -113,16 +140,7 @@ def _verifica_docker_attivo(orchestratore: DockerOrchestrator) -> None:
 def esegui_scansione(
     record, file_path: Path | None, dump_path: Path | None, settings: Settings
 ) -> dict:
-    """Esegue una scansione reale e restituisce il verdetto.
-
-    Parametri:
-        record: lo ScanRecord. Rispetta il contratto TelemetrySink, quindi i monitor dei
-            container ci scrivono direttamente campioni, log ed eventi.
-        file_path, dump_path: i file salvati sul server; None se l'utente non l'ha caricato.
-        settings: limiti e intervalli decisi in config.py.
-
-    Restituisce {"score": 0-100, "level": "Basso" | "Medio" | "Alto", "threats": [testi]}.
-    """
+    """Esegue una scansione reale e restituisce il verdetto."""
     orchestratore = _ottieni_orchestratore(settings)
     _verifica_docker_attivo(orchestratore)
 
@@ -135,9 +153,6 @@ def esegui_scansione(
             if dump_path is not None:
                 _analizza_dump(session, record, dump_path)
     except (DockerException, RequestException) as exc:
-        # RequestException: Docker è stato chiuso a metà scansione.
-        # ScanTimeout ed EnvironmentCrashed non passano di qui: sono OrchestratorError e
-        # arrivano intatte a scan_manager.py, che le sa già gestire (RF-21, RF-22).
         log.exception("Errore Docker nella scansione %s", record.scan_id)
         raise OrchestratorError(str(exc), user_message=MSG_ERRORE_DOCKER) from exc
 
@@ -155,17 +170,13 @@ def _analizza_file(session: ScanSession, record, file_path: Path) -> None:
     env_file = session.start_file_sandbox(file_path, original_name=file_path.name)
     esito_file = session.observe_file(env_file)
 
-    # Un documento si controlla in pochi istanti e il risultato è nelle ultime righe di log,
-    # che un altro thread sta ancora leggendo. Uscendo subito, il monitor verrebbe fermato e
-    # un "SOSPETTO" potrebbe andare perso. session.wait() rispetta il limite di RF-21.
+    # Lascia ai monitor il tempo di consegnare le ultime righe di log prima della chiusura.
     session.wait(ATTESA_ULTIMI_LOG)
 
-    # Il codice è quello della SANDBOX, non del file: quello del file lo scrive run.py.
     codice = esito_file["exit_code"]
     if codice == 0:
         descrizione = "la sandbox si è chiusa regolarmente"
     else:
-        # Un guasto avrebbe già sollevato EnvironmentCrashed: resta solo il nostro arresto.
         descrizione = "la sandbox è stata fermata alla fine del tempo di osservazione"
     _scrivi_log(
         record,
@@ -176,7 +187,7 @@ def _analizza_file(session: ScanSession, record, file_path: Path) -> None:
 
 
 # =====================================================================
-# BLOCCO 5 - REPLICA DEL DATABASE (RF-08)
+# BLOCCO 5 - REPLICA DEL DATABASE E TEST SQL INJECTION (RF-08..12)
 # =====================================================================
 def _analizza_dump(session: ScanSession, record, dump_path: Path) -> None:
     ambiente = EnvironmentKind.DB_REPLICA
@@ -186,26 +197,37 @@ def _analizza_dump(session: ScanSession, record, dump_path: Path) -> None:
     env_db, conn = session.start_db_replica(dump_path)
     session.ensure_alive(env_db)
 
-    # -----------------------------------------------------------------
-    # TODO(T10 - SQLi): collegare QUI il motore, quando esisterà backend/sqli/.
-    #   1. In cima al file: from backend.sqli... import SqlInjectionEngine
-    #   2. Qui, al posto del messaggio qui sotto, creare il motore passandogli:
-    #        conn     indirizzo, porta, utente e password della replica
-    #                 (non scriverlo mai nei log: contiene la password)
-    #        session  da usare tra un test e l'altro: session.ensure_alive(env_db) si
-    #                 interrompe se scadono i 600 s (RF-21) o se la replica cade (RF-22)
-    #   3. Per ogni vulnerabilità trovata: record.add_event(DetectedEvent(...)), con un nuovo
-    #      EventKind da aggiungere in models.py e il suo peso nel calcolo del rischio.
-    #   Il motore deve lavorare qui, dentro il "with": appena si esce la replica è eliminata.
-    #   Attenzione: conn.host è un nome valido solo nella rete interna di Docker. Con Flask
-    #   avviato direttamente da Windows (SELF_CONTAINER vuoto) non è raggiungibile.
-    # -----------------------------------------------------------------
-    # Senza questo avviso, un punteggio 0 sembrerebbe "nessuna SQL injection trovata".
     _scrivi_log(
         record,
         ambiente,
-        "Replica database pronta e dump caricato; motore SQLi non ancora collegato "
-        "(nessun test di injection eseguito).",
+        "Replica database pronta: avvio test SQL injection sulle 6 famiglie (RF-09)",
+    )
+
+    motore = _ottieni_motore_sqli(session.settings)
+    try:
+        # RF-09..12: esegue i payload in ordine prioritario; controlla RF-21 e RF-22 tra un test e l'altro.
+        eventi_sqli = motore.run(conn, session, env_db)
+    except psycopg2.Error as exc:
+        # Se la replica è caduta mentre il motore provava a connettersi, prevale RF-22.
+        session.ensure_alive(env_db)
+        if not session.settings.self_container:
+            log.error(
+                "Connessione alla replica fallita (%s): TWINSHELL_SELF_CONTAINER è vuoto. "
+                "Avvia il backend in Docker con 'docker compose up'.",
+                exc,
+            )
+        else:
+            log.error("Errore connessione PostgreSQL nella scansione %s: %s", record.scan_id, exc)
+        raise OrchestratorError(str(exc), user_message=MSG_ERRORE_DB_CONNESSIONE) from exc
+
+    for evento in eventi_sqli:
+        record.add_event(evento)
+        _scrivi_log(record, ambiente, f"SQLi confermata: {evento.detail}")
+
+    _scrivi_log(
+        record,
+        ambiente,
+        f"Test SQL injection terminati: {len(eventi_sqli)} vulnerabilità confermate.",
     )
 
 
@@ -213,9 +235,15 @@ def _analizza_dump(session: ScanSession, record, dump_path: Path) -> None:
 # BLOCCO 6 - VERDETTO PROVVISORIO SUGLI EVENTI REALI (RF-18)
 # =====================================================================
 # TODO(T6/T10): sostituire con backend/risk/, mantenendo le chiavi del dizionario.
+def _peso_evento(evento: DetectedEvent) -> int:
+    if evento.kind == EventKind.SQL_INJECTION:
+        return PESI_SQLI_PROVVISORI.get(evento.family, 6)
+    return PESI_PROVVISORI.get(evento.kind, 5)
+
+
 def _componi_verdetto(eventi: list[DetectedEvent]) -> dict:
-    """Trasforma gli eventi dei monitor nel dizionario mostrato dalla pagina web."""
-    punteggio = calcola_punteggio([PESI_PROVVISORI[evento.kind] for evento in eventi])
+    """Trasforma gli eventi di sandbox e SQLi nel dizionario mostrato dalla pagina web."""
+    punteggio = calcola_punteggio([_peso_evento(evento) for evento in eventi])
     return {
         "score": punteggio,
         "level": calcola_fascia(punteggio),
@@ -224,11 +252,7 @@ def _componi_verdetto(eventi: list[DetectedEvent]) -> dict:
 
 
 def calcola_punteggio(pesi: list[int]) -> int:
-    """Formula del progetto: R = round(100 * (1 - prod(1 - w/10))).
-
-    Ogni minaccia avvicina il punteggio a 100 senza mai superarlo. Senza minacce il prodotto
-    vale 1, quindi R = 0.
-    """
+    """Formula del progetto: R = round(100 * (1 - prod(1 - w/10)))."""
     return round(100 * (1 - math.prod(1 - w / 10 for w in pesi)))
 
 

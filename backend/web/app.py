@@ -11,7 +11,7 @@ in backend/web/scan_runner.py (T10): questo file non dovrà cambiare.
 
 AVVIO: sempre dalla cartella principale del progetto (TwinShell/), con
     python -m backend.web.app
-
+    
 L'opzione -m fa cercare i moduli a partire da TwinShell/, quindi
 "from backend.config import ..." funziona. Con "python backend/web/app.py"
 Python cercherebbe dentro backend/web/ e non troverebbe il pacchetto backend.
@@ -321,4 +321,5 @@ if __name__ == "__main__":
     # 127.0.0.1: il server risponde solo a questo computer, non al resto della rete.
     # Il debug è spento di norma: la sua console permette di eseguire codice sul server.
     # Per attivarlo mentre si sviluppa: TWINSHELL_DEBUG=1
-    app.run(host="127.0.0.1", port=5000, debug=os.environ.get("TWINSHELL_DEBUG") == "1")
+    host = os.environ.get("TWINSHELL_HOST", "127.0.0.1")
+    app.run(host=host, port=5000, debug=os.environ.get("TWINSHELL_DEBUG") == "1")
