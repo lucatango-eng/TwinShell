@@ -378,7 +378,11 @@ class DockerOrchestrator:
             if code == 3 and env.kind is EnvironmentKind.FILE_SANDBOX:  # file non analizzato
                 raise EnvironmentCrashed(
                     f"file non analizzabile in {env.name}",
-                    user_message="Questo file non può essere analizzato: non sappiamo se è sicuro.",
+                    user_message=(
+                        "Questo file non può essere analizzato: non sappiamo se è sicuro. "
+                        "Il formato non è supportato dal nostro ambiente Linux oppure il file è "
+                        "danneggiato. Se avevi caricato anche un dump SQL, puoi ricaricarlo da solo."
+                    ),
                 )
             # 0 = fine normale; 137/143 = fermato da noi (SIGKILL/SIGTERM)
             if exit_is_failure or code not in (0, 137, 143):
