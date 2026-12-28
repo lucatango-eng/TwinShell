@@ -47,8 +47,22 @@
                     <div class="field">
                         <label for="malware_file">File sospetto</label>
                         <input type="file" id="malware_file" name="malware_file"
-                               aria-describedby="malware_file_hint">
+                               aria-describedby="malware_file_hint malware_file_formats">
                         <span class="hint" id="malware_file_hint">Facoltativo, massimo {{ file_max }}</span>
+
+                        {# RU-03: i formati sono quelli riconosciuti da sandbox/runner/run.py e documenti.py.
+                           Se cambiano lì, va aggiornato anche questo avviso. #}
+                        <div class="format-note" id="malware_file_formats">
+                            <p><strong>Possiamo analizzare:</strong></p>
+                            <ul>
+                                <li>documenti PDF, Word, Excel e PowerPoint senza password</li>
+                                <li>script Python (.py) e shell (.sh, .bash)</li>
+                                <li>programmi per Linux</li>
+                            </ul>
+                            <p><strong>Non possiamo analizzare</strong> programmi e script per Windows
+                            (come .exe, .bat, .ps1), perché l'ambiente isolato usa Linux, né archivi
+                            (come .zip).</p>
+                        </div>
                     </div>
 
                     <div class="field">

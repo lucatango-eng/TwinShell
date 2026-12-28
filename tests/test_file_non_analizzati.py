@@ -91,7 +91,10 @@ class TestFileNonAnalizzati(unittest.TestCase):
     def test_orchestrator_avvisa_l_utente(self):
         with self.assertRaises(EnvironmentCrashed) as errore:
             self.controlla_container(3)
-        self.assertIn("non può essere analizzato", errore.exception.user_message)
+        messaggio = errore.exception.user_message
+        self.assertIn("non può essere analizzato", messaggio)
+        self.assertIn("ambiente Linux", messaggio)  #spiega il motivo
+        self.assertIn("dump SQL", messaggio)  #dice che cosa si può ancora fare
 
     def test_orchestrator_file_analizzato(self):
         self.assertEqual(self.controlla_container(0)["ExitCode"], 0)
