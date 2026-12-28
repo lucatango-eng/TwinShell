@@ -1,0 +1,18 @@
+#CALCOLO DEL RISCHIO (RF-17, RF-18, RF-19)
+#
+#Riceve i pesi degli eventi confermati e li combina in un unico punteggio da 0 a 100.
+
+from __future__ import annotations
+
+from decimal import ROUND_HALF_UP, Decimal
+
+
+#BLOCCO 1: FORMULA DEL PUNTEGGIO (RF-17)
+def calcola_punteggio(pesi: list[int]) -> int:
+    """R = round(100 * (1 - prodotto di (1 - w/10))), con w peso da 0 a 10."""
+    parte_sicura = Decimal(1)  #si parte da 1: nessun evento, tutto sicuro
+    for peso in pesi:
+        parte_sicura *= 1 - Decimal(peso) / 10  #ogni evento ne toglie una parte
+    rischio = 100 * (1 - parte_sicura)
+    #Decimal e ROUND_HALF_UP: round() di Python porterebbe 92.5 a 92 invece che a 93
+    return int(rischio.quantize(Decimal(1), rounding=ROUND_HALF_UP))
