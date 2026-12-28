@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from backend.orchestrator.models import AttackFamily, EventKind
+from backend.orchestrator.models import AttackFamily, DetectedEvent, EventKind
 
 
 #BLOCCO 1: FORMULA DEL PUNTEGGIO (RF-17)
@@ -45,3 +45,23 @@ PESI_DATABASE = {
     AttackFamily.BOOLEAN_BLIND: 6,     #richiede molte query
     AttackFamily.TIME_BLIND: 5,        #molto lenta
 }
+
+
+#BLOCCO 4: REGOLE PER CONTARE GLI EVENTI (RF-17)
+def pesi_da_contare(eventi: list[DetectedEvent]) -> list[int]:
+    """Sceglie quali pesi entrano nella formula."""
+    pesi = []
+    pesi_sqli = []
+    anomalia_contata = False
+    for evento in eventi:
+        if evento.kind == EventKind.SQL_INJECTION:
+            pesi_sqli.append(PESI_DATABASE[evento.family])
+        elif evento.kind == EventKind.LOG_RESOURCE_ANOMALY:
+            if not anomalia_contata:  #le anomalie contano al massimo una volta
+                pesi.append(PESI_FILE[evento.kind])
+                anomalia_contata = True
+        else:
+            pesi.append(PESI_FILE[evento.kind])
+    if pesi_sqli:  #gli attacchi colpiscono la stessa query: conta solo il più grave
+        pesi.append(max(pesi_sqli))
+    return pesi
