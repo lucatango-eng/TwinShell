@@ -84,6 +84,7 @@ def _ottieni_orchestratore(settings: Settings) -> DockerOrchestrator:
             _verifica_docker_attivo(nuovo)
             try:
                 nuovo.ensure_images()
+                nuovo.reap_orphans()  # ambienti rimasti da un arresto improvviso 
             except (OrchestratorError, APIError) as exc:
                 log.error("Immagini Docker non disponibili: %s", exc)
                 raise OrchestratorError(str(exc), user_message=MSG_IMMAGINI_ASSENTI) from exc
