@@ -1,6 +1,7 @@
 #CALCOLO DEL RISCHIO (RF-17, RF-18, RF-19)
 #
-#Riceve i pesi degli eventi confermati e li combina in un unico punteggio da 0 a 100.
+#Riceve gli eventi confermati, dà un peso a ognuno e restituisce punteggio, fascia e minacce.
+#Si parte da valuta_rischio (BLOCCO 5), chiamata da backend/web/scan_runner.py.
 
 from __future__ import annotations
 
