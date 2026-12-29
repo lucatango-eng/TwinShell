@@ -108,6 +108,13 @@ class SqlInjectionEngine:
         try:
             target = self._choose_target(connection)
             log.info("SQLi: bersaglio = %s", target.describe())
+            #Se nel dump non c'e' una colonna di testo su cui iniettare, non esiste un
+            #punto di iniezione realistico: non si conferma nulla. Senza questo controllo
+            #la query sintetica di ripiego (vulnerabile per costruzione) confermerebbe
+            #tutte le famiglie anche su un database innocuo (falsi positivi). Vedi README.
+            if target.is_synthetic:
+                log.info("SQLi: nessuna colonna di testo nel dump, nessun test eseguito")
+                return []
             control = self._execute(connection, target, payloads.CONTROL_INPUT)
 
             events: list[DetectedEvent] = []
