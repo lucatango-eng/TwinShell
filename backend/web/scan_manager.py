@@ -75,7 +75,7 @@ class ScanRecord:
         self._events: deque[DetectedEvent] = deque(maxlen=settings.log_buffer_size)
         self._lock = threading.Lock()
 
-    # --- Contratto TelemetrySink ---
+    # Contratto TelemetrySink
     def add_sample(self, sample: TelemetrySample) -> None:
         with self._lock:
             self._samples.append(sample)
@@ -93,7 +93,7 @@ class ScanRecord:
         with self._lock:
             return list(self._events)
 
-    # --- Cambi di stato, usati solo da ScanManager ---
+    # Cambi di stato, usati solo da ScanManager 
     def segna_in_corso(self) -> None:
         with self._lock:
             self.status = ScanStatus.RUNNING
@@ -107,7 +107,7 @@ class ScanRecord:
             self.error_message = error_message
             self.completed_at = time.time()
 
-    # --- Lettura per le pagine web ---
+    # Lettura per le pagine web
     def snapshot(self) -> dict:
         """Fotografa la scansione in un dizionario semplice, pronto per Jinja2."""
         with self._lock:

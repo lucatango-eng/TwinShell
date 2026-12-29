@@ -18,6 +18,7 @@ Per cambiare gli utenti senza toccare il codice ci sono due strade:
    Per generare un hash (la password viene chiesta senza mostrarla):
        python -c "from getpass import getpass; from werkzeug.security import generate_password_hash as g; print(g(getpass()))"
 """
+
 from __future__ import annotations
 
 import json
@@ -30,8 +31,8 @@ from threading import Lock
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
-# frozen=True: un utente già autenticato non può essere alterato per errore da altro codice.
-@dataclass(frozen=True)
+# frozen=True: rende la classe immutabile, così non si può cambiare la password di un utente in memoria.
+@dataclass(frozen=True)                                                                         #genera da solo il costruttore a partire dai campi elencati
 class User:
     user_id: str
     username: str
@@ -45,13 +46,8 @@ class User:
         return check_password_hash(self.password_hash, pwd)
 
 
-class AuthManager:
-    """Unico responsabile di utenti e sessioni (RF-01).
-
-    Le sessioni stanno sul server e non nel cookie: per questo il logout può
-    annullarle davvero, anche se qualcuno avesse copiato il token.
-    """
-
+class AuthManager:                                                                                      #responsabile di utenti e sessioni (RF-01), le sessioni sono presenti sul server
+                                                                                                        #non sul cookie: per questo il logout può annullarle davvero, anche se qualcuno avesse copiato il token
     def __init__(self, users: list[User], session_timeout: int = 3600) -> None:
         self.session_timeout = session_timeout
         self._users = {self._normalizza(u.username): u for u in users}
@@ -69,8 +65,7 @@ class AuthManager:
         # "Impiegato " e "impiegato" sono la stessa persona.
         return username.strip().lower()
 
-    def login(self, username: str, pwd: str) -> str | None:
-        """Restituisce un nuovo token se le credenziali sono giuste, altrimenti None."""
+    def login(self, username: str, pwd: str) -> str | None:                                             #restituisce un nuovo token se le credenziali sono giuste, altrimenti None
         user = self._users.get(self._normalizza(username))
         if user is None:
             # Contromisura al timing attack: calcolare un hash è lento di proposito. Se per gli
@@ -98,8 +93,7 @@ class AuthManager:
     def is_authenticated(self, token: str | None) -> bool:
         return self.get_user(token) is not None
 
-    def get_user(self, token: str | None) -> User | None:
-        """Restituisce l'utente del token, oppure None se è sconosciuto o scaduto."""
+    def get_user(self, token: str | None) -> User | None:                                               #restituisce l'utente del token, oppure None se è sconosciuto o scaduto
         with self._lock:
             sessione = self._sessions.get(token)
             if sessione is None:
@@ -113,8 +107,7 @@ class AuthManager:
             return user
 
 
-def carica_utenti() -> list[User]:
-    """Legge gli utenti dal file JSON, se configurato, oppure crea l'utente demo."""
+def carica_utenti() -> list[User]:                                                                      #legge gli utenti dal file JSON, oppure crea l'utente demo se non c'è il file
     percorso = os.environ.get("TWINSHELL_USERS_FILE")
     if percorso:
         # Se il file manca o è sbagliato il server non parte: meglio un errore
@@ -136,6 +129,6 @@ def carica_utenti() -> list[User]:
     ]
 
 
-def crea_auth_manager() -> AuthManager:
+def crea_auth_manager() -> AuthManager:                                                                 #legge la durata della sessione dalle variabili d'ambiente e crea l'oggetto AuthManager
     timeout = int(os.environ.get("TWINSHELL_SESSION_TIMEOUT", 3600))
     return AuthManager(carica_utenti(), session_timeout=timeout)
