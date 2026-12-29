@@ -1,4 +1,4 @@
-"""Interfaccia web di TwinShell: corrisponde alla classe WebApp del diagramma UML.
+"""Interfaccia web: corrisponde alla classe WebApp del diagramma UML.
 
 Riceve le richieste del browser, controlla accesso (RF-01) e input (RF-04), acquisisce i
 file (RF-02, RF-03) e sceglie la pagina da mostrare. Non analizza nulla: affida i file a
@@ -32,7 +32,7 @@ from backend.orchestrator.models import CapacityExceeded
 from backend.web.auth import crea_auth_manager
 from backend.web.scan_manager import ScanManager
 
-# --- CONFIGURAZIONE ---
+# CONFIGURAZIONE
 # Percorsi assoluti: i template si trovano da qualunque cartella parta il server.
 BASE_DIR = Path(__file__).resolve().parents[2]
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -60,7 +60,7 @@ app.config["MAX_CONTENT_LENGTH"] = (
 )
 
 
-# --- FUNZIONI DI SUPPORTO ---
+# FUNZIONI DI SUPPORTO 
 def in_mb(byte: int) -> str:
     return f"{byte / MB:g} MB"
 
@@ -169,7 +169,7 @@ def elimina_cartelle_residue() -> None:
             app.logger.warning("Eliminato il residuo di una scansione interrotta: %s", cartella)
 
 
-# --- ROTTE ---
+# ROTTE 
 @app.get("/")
 def index():
     return redirect(url_for("dashboard" if utente_corrente() else "login"))
@@ -285,7 +285,7 @@ def pagina_scansione(scan_id):
     return render_template("scan.html", username=user.username, scan=record.snapshot())
 
 
-# --- GESTIONE ERRORI E SICUREZZA ---
+# GESTIONE ERRORI E SICUREZZA
 @app.errorhandler(413)
 def richiesta_troppo_grande(_errore):
     user = utente_corrente()
@@ -313,7 +313,7 @@ def intestazioni_di_sicurezza(risposta):
     return risposta
 
 
-# --- AVVIO DEL SERVER ---
+# AVVIO DEL SERVER 
 if __name__ == "__main__":
     # Qui e non all'inizio del file: importare app.py, per esempio in un test, non deve
     # cancellare nulla.

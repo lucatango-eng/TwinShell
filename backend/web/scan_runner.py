@@ -10,9 +10,7 @@ passi, ma il lavoro lo fanno gli altri.
     scan_manager.py  trasforma le eccezioni in uno stato e in un messaggio per l'utente
 """
 
-# =====================================================================
 # BLOCCO 1 - IMPORT E COSTANTI
-# =====================================================================
 from __future__ import annotations
 
 import logging
@@ -59,9 +57,7 @@ MSG_ERRORE_DB_CONNESSIONE = (
 ATTESA_ULTIMI_LOG = 1.0
 
 
-# =====================================================================
 # BLOCCO 2 - COMPONENTI CONDIVISI (ORCHESTRATORE E STORICO SQLi)
-# =====================================================================
 _orchestratore: DockerOrchestrator | None = None
 _lock_orchestratore = threading.Lock()
 
@@ -114,9 +110,7 @@ def _verifica_docker_attivo(orchestratore: DockerOrchestrator) -> None:
         raise OrchestratorError(str(exc), user_message=MSG_DOCKER_SPENTO) from exc
 
 
-# =====================================================================
 # BLOCCO 3 - FUNZIONE PRINCIPALE
-# =====================================================================
 def esegui_scansione(
     record, file_path: Path | None, dump_path: Path | None, settings: Settings
 ) -> dict:
@@ -140,9 +134,7 @@ def esegui_scansione(
     return valuta_rischio(record.eventi_rilevati())
 
 
-# =====================================================================
 # BLOCCO 4 - ANALISI DEL FILE (RF-06, RF-07)
-# =====================================================================
 def _analizza_file(session: ScanSession, record, file_path: Path) -> None:
     ambiente = EnvironmentKind.FILE_SANDBOX
     _scrivi_log(record, ambiente, f"Avvio sandbox isolata per {file_path.name}")
@@ -166,9 +158,7 @@ def _analizza_file(session: ScanSession, record, file_path: Path) -> None:
     )
 
 
-# =====================================================================
 # BLOCCO 5 - REPLICA DEL DATABASE E TEST SQL INJECTION (RF-08..12)
-# =====================================================================
 def _analizza_dump(session: ScanSession, record, dump_path: Path) -> None:
     ambiente = EnvironmentKind.DB_REPLICA
     _scrivi_log(record, ambiente, f"Avvio replica PostgreSQL isolata per {dump_path.name}")
@@ -211,9 +201,7 @@ def _analizza_dump(session: ScanSession, record, dump_path: Path) -> None:
     )
 
 
-# =====================================================================
 # BLOCCO 6 - FUNZIONE DI SUPPORTO
-# =====================================================================
 def _scrivi_log(record, ambiente: EnvironmentKind, testo: str) -> None:
     """Aggiunge una riga ai log della pagina, con lo stesso prefisso usato da run.py."""
     record.add_log(LogLine(time.time(), ambiente.value, f"[twinshell] {testo}"))

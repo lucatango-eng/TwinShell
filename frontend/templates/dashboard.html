@@ -1,7 +1,7 @@
 {# Pagina principale: acquisizione dei file (RF-02, RF-03, RF-05) ed elenco delle scansioni.
    Esito e telemetria di ogni scansione sono in scan.html.
-   Jinja2 la compila sul server e il browser riceve solo HTML. L'escape automatico di
-   {{ ... }} rende innocui i nomi dei file scelti da un malintenzionato (contromisura XSS). #}
+   Jinja2 la compila sul server e il browser riceve solo HTML. #}
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -20,17 +20,17 @@
             <span class="brand">TwinShell</span>
         </div>
         <div class="topbar-user">
-            <span>{{ username }}</span>
+            <span>{{ username }}</span>                                                                                {# Username stampa il nome dell'utente loggato #}
             {# È un form e non un link perché /logout accetta solo POST. #}
             <form method="POST" action="{{ url_for('logout') }}">
-                <button type="submit" class="button button-small">Esci</button>
+                <button type="submit" class="button button-small">Esci</button>                                       
             </form>
         </div>
     </header>
 
     <main class="page">
         {% if error %}
-        <p class="alert alert-error" role="alert">{{ error }}</p>
+        <p class="alert alert-error" role="alert">{{ error }}</p>                                                   
         {% endif %}
 
         <section class="panel">

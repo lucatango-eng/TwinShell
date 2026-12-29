@@ -2,7 +2,7 @@
 # Costruzione, dalla cartella TwinShell:
 #   docker build -t twinshell/sandbox:1.0.0 ./sandbox
 FROM python:3.12-slim 
-# importo immagine già pronta su Docker Hub
+# importa immagine già pronta su Docker Hub
 
 # Senza questa variabile Python terrebbe i print in memoria e, fermando il file
 # allo scadere del tempo, andrebbero persi: i log arriverebbero vuoti.

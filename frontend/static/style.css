@@ -1,27 +1,22 @@
-/* TwinShell: foglio di stile unico, senza framework né risorse esterne.
-   È un file separato e non <style> nella pagina perché la Content-Security-Policy
-   ammette solo stili serviti dal nostro server. */
+/* TwinShell: foglio di stile unico, senza framework né risorse esterne.*/
 
-/* --- PALETTE, ricavata dal logo ---
-   Tre famiglie con ruoli separati: l'interfaccia usa ardesia e ottanio, il marchio usa
-   l'ambra solo nella linea bicolore, verde/arancione/rosso sono riservati ai significati.
-   Se un pulsante fosse arancione, sembrerebbe un avviso di rischio medio (RF-18). */
+/* COLORI, ricavati dal logo*/
 :root {
     /* Interfaccia: ardesia del terminale nel guscio sinistro */
     --ink: #1f2937;
     --ink-soft: #566173;
 
-    /* Interfaccia: azzurro/ottanio del paguro di destra */
-    --teal: #0f6b7a;          /* Più scuro del logo: il testo bianco deve restare leggibile */
+    /* Interfaccia: azzurro del paguro di destra */
+    --teal: #0f6b7a;          
     --teal-dark: #0a4f5b;
     --teal-line: #78c0cc;
     --teal-soft: #e3f3f6;
     --page: #f1f8fa;
     --surface: #ffffff;
     --line: #c7dde2;          /* Bordi dei riquadri, solo estetici */
-    --control: #6b8b93;       /* Bordi di campi e pulsanti: più marcati, devono farsi notare */
+    --control: #6b8b93;       /* Bordi di campi e pulsanti: più marcati */
 
-    /* Marchio: dall'ambra del paguro di sinistra all'azzurro della replica */
+    /* Marchio */
     --brand-line: linear-gradient(90deg, #f29a4a, #22d3ee);
 
     /* Significati (RF-18): tono scuro per i testi, tono -light per le luci del semaforo */
@@ -35,7 +30,7 @@
     --radius: 6px;
 }
 
-/* --- BASE --- */
+/* BASE */
 * {
     box-sizing: border-box; /* La larghezza comprende anche bordo e spazio interno */
 }
@@ -66,7 +61,7 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
     outline-offset: 2px;
 }
 
-/* --- BARRA IN ALTO --- */
+/* BARRA IN ALTO */
 .topbar {
     display: flex;
     flex-wrap: wrap;
@@ -74,8 +69,7 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
     justify-content: space-between;
     gap: 0.5rem 1rem;
     padding: 0.6rem 1.5rem calc(0.6rem + 3px);
-    /* Fondo bianco come quello del logo, così l'immagine non mostra il suo riquadro.
-       La linea bicolore è un secondo sfondo, alto 3px e appoggiato in basso. */
+    /* Fondo bianco come quello del logo, così l'immagine non mostra il suo riquadro */
     background: var(--brand-line) bottom / 100% 3px no-repeat, var(--surface);
 }
 
@@ -104,7 +98,7 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
     overflow-wrap: anywhere; /* Un'email lunga va a capo invece di uscire dallo schermo */
 }
 
-/* --- STRUTTURA DELLA PAGINA --- */
+/* STRUTTURA DELLA PAGINA */
 .page {
     max-width: 64rem;
     margin: 0 auto;
@@ -130,7 +124,7 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
     margin-top: 1.5rem;
 }
 
-/* --- PAGINA DI ACCESSO --- */
+/* PAGINA DI ACCESSO */
 .login-page {
     display: grid;
     place-items: center;
@@ -163,7 +157,7 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
 
 .login-box .hint { text-align: center; }
 
-/* --- CAMPI E PULSANTI --- */
+/* CAMPI E PULSANTI */
 .field {
     margin: 1rem 0;
     min-width: 0; /* Permette al campo file di restringersi nella griglia */
@@ -195,7 +189,7 @@ h3 { font-size: 1rem; margin-top: 1.25rem; }
     border-style: dashed;
 }
 
-/* Formati accettati, sotto il campo del file: ottanio perché è un'informazione, non un errore */
+/* Formati accettati, sotto il campo del file */
 .format-note {
     margin-top: 0.75rem;
     padding: 0.75rem 1rem;
@@ -253,9 +247,7 @@ a.button {
     text-decoration: none;
 }
 
-/* --- AVVISI ---
-   Fuori dagli avvisi, il rosso compare solo nel badge di una scansione interrotta e il verde
-   solo nel semaforo. Il simbolo iniziale distingue errore e successo anche per chi non vede bene i colori. */
+/* AVVISI */
 .alert {
     display: flex;
     gap: 0.6rem;
@@ -277,31 +269,7 @@ a.button {
     font-weight: 700;
 }
 
-.alert-success {
-    background: #e9f6e2;
-    border-color: var(--low);
-    color: #1d5214;
-}
-
-.alert-success::before {
-    content: "✓";
-    font-weight: 700;
-}
-
-/* Avviso neutro, per la modalità simulata: ottanio perché non è né un errore né un successo */
-.alert-info {
-    background: var(--teal-soft);
-    border-color: var(--teal);
-    color: var(--teal-dark);
-}
-
-.alert-info::before {
-    content: "i";
-    font-weight: 700;
-}
-
-/* --- STATO DELLE SCANSIONI ---
-   "Completata" non è verde: una scansione può finire bene e trovare un rischio alto. */
+/* STATO DELLE SCANSIONI */
 .badge {
     display: inline-block;
     padding: 0.1rem 0.65rem;
@@ -333,7 +301,7 @@ a.button {
     color: #7d1c17;
 }
 
-/* --- SCANSIONI RECENTI --- */
+/* SCANSIONI RECENTI */
 .recent-scans { margin-top: 1.5rem; }
 
 .scan-list {
@@ -361,7 +329,7 @@ a.button {
     font-weight: 600;
 }
 
-/* --- ESITO: SEMAFORO (RF-18) --- */
+/* ESITO: SEMAFORO (RF-18) */
 .verdict {
     display: flex;
     align-items: center;
@@ -384,7 +352,7 @@ a.button {
     border-radius: 2rem;
 }
 
-/* Tutte le luci partono spente... */
+/* Tutte le luci partono spente */
 .light {
     width: 1.75rem;
     height: 1.75rem;
@@ -392,7 +360,7 @@ a.button {
     border-radius: 50%;
 }
 
-/* ...e la classe del verdetto accende solo quella giusta */
+/* La classe del verdetto accende solo quella giusta */
 .risk-low .light-low { background: var(--low-light); }
 .risk-medium .light-medium { background: var(--medium-light); }
 .risk-high .light-high { background: var(--high-light); }
@@ -407,7 +375,7 @@ a.button {
     overflow-wrap: anywhere;
 }
 
-/* --- MONITORAGGIO (sola lettura) --- */
+/* MONITORAGGIO (sola lettura) */
 .metric {
     display: grid;
     grid-template-columns: 3rem 1fr 4rem;
@@ -421,8 +389,6 @@ a.button {
     height: 1.25rem;
 }
 
-/* La barra nativa sarebbe verde, come il rischio basso: qui misura solo un consumo,
-   quindi usa il colore dell'interfaccia. Ogni motore di browser ha il suo selettore. */
 .metric meter::-webkit-meter-optimum-value { background: var(--teal); }
 .metric meter::-moz-meter-bar { background: var(--teal); }
 
