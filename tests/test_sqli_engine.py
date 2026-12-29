@@ -16,7 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from backend.orchestrator.models import AttackFamily, DatabaseConnection, Environment, EnvironmentKind, EventKind
 from backend.sqli import payloads
-from backend.sqli.engine import QueryOutcome, SqlInjectionEngine, _PROBE_BY_FAMILY
+from backend.sqli.engine import QueryOutcome, SqlInjectionEngine, Target, _PROBE_BY_FAMILY
 from backend.sqli.history import AttackHistory
 
 
@@ -101,6 +101,25 @@ class TestLogicaDiConferma(unittest.TestCase):
             QueryOutcome(True, 0, 0.0, None),
         )
         self.assertFalse(confermato)
+
+
+class TestNessunBersaglio(unittest.TestCase):
+    """Se nel dump non c'e' una colonna di testo, non esiste un punto di iniezione:
+    il motore non deve confermare nulla (altrimenti la query sintetica, vulnerabile
+    per costruzione, produrrebbe falsi positivi su un database innocuo)."""
+
+    def test_bersaglio_sintetico_non_conferma_nulla(self):
+        eng = SqlInjectionEngine(history=AttackHistory(pathlib.Path(tempfile.mkdtemp()) / "h.json"))
+
+        class _ConnFinta:
+            def close(self):
+                pass
+
+        #Si evita il database vero: la connessione e' finta e il bersaglio e' sintetico.
+        eng._connect = lambda conn: _ConnFinta()
+        eng._choose_target = lambda connection: Target(schema=None, table=None, column=None)
+        eventi = eng.run(conn=None, session=None, env=None)
+        self.assertEqual(eventi, [])
 
 
 def _prova_connessione():

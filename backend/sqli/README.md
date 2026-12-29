@@ -47,13 +47,15 @@ vulnerabile**: cerca nella replica una tabella con una colonna di testo e costru
 SELECT <colonna> FROM <tabella> WHERE <colonna> = '<INPUT>'
 ```
 
-iniettando `<INPUT>`. Se il dump non ha tabelle di testo, ripiega su una query sintetica
-autocontenuta (`SELECT 'probe' WHERE 'probe' = '<INPUT>'`), così il motore **gira comunque**
-anche prima che l'orchestratore reale sia pronto (utile per il compito T5).
+iniettando `<INPUT>`. Se il dump **non ha colonne di testo**, non esiste un punto di
+iniezione realistico: il motore non prova nulla e **non conferma alcuna vulnerabilità**
+(`run()` restituisce una lista vuota). In questo modo un dump innocuo risulta a rischio
+basso, mentre un dump con dati testuali attaccabili risulta a rischio alto.
 
-**Limite da tenere presente (e da dire all'orale).** Poiché la query di prova è vulnerabile
-per costruzione, il motore misura *quali tecniche sono praticabili* contro il motore SQL e lo
-schema della replica, non se una specifica applicazione difesa resista. È coerente con il
+**Limite da tenere presente (e da dire all'orale).** Quando una colonna di testo esiste, la
+query di prova è vulnerabile per costruzione: il motore misura *quali tecniche sono
+praticabili* contro il motore SQL e lo schema della replica, non se una specifica
+applicazione difesa resista. È coerente con il
 modello del documento (il risultato "vale quanto la fedeltà della replica"), ma se il gruppo
 vuole un verdetto più significativo si può estendere il motore perché provi anche una query
 **parametrizzata** e mostri che quella resiste. Da decidere insieme.
